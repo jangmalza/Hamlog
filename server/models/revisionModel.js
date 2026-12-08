@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { mkdir, readFile, rm } from 'fs/promises';
 import path from 'path';
 import { dataDir, revisionsDir } from '../config/paths.js';
-import { writeJsonAtomic } from '../utils/fsUtils.js';
+import { writeFileAtomic, writeJsonAtomic } from '../utils/fsUtils.js';
 
 const MAX_REVISIONS_PER_POST = 25;
 const VALID_REVISION_EVENTS = new Set(['baseline', 'created', 'updated', 'restored']);
@@ -58,16 +58,25 @@ export async function ensureRevisionsStorage() {
     await mkdir(revisionsDir, { recursive: true });
 }
 
-export async function readPostRevisions(postId) {
+export async function readPostRevisionFile(postId) {
     try {
-        const raw = await readFile(getRevisionFilePath(postId), 'utf8');
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return [];
-        return parsed.map(normalizeRevision);
+        return await readFile(getRevisionFilePath(postId), 'utf8');
     } catch (error) {
-        if (error.code === 'ENOENT') return [];
+        if (error.code === 'ENOENT') return null;
         throw error;
     }
+}
+
+export async function readPostRevisions(postId) {
+    const raw = await readPostRevisionFile(postId);
+    const parsed = raw === null ? [] : JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(normalizeRevision) : [];
+}
+
+export async function restorePostRevisionFile(postId, raw) {
+    if (raw === null) return deletePostRevisions(postId);
+    await ensureRevisionsStorage();
+    await writeFileAtomic(getRevisionFilePath(postId), raw);
 }
 
 export async function writePostRevisions(postId, revisions) {

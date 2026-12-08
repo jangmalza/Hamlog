@@ -98,6 +98,65 @@ test('editor preview keeps the saved YouTube video with the same safe frame poli
   await expect(frame).toHaveAttribute('title', 'YouTube 동영상');
 });
 
+test('editor preview shows the current title, summary and tags without tag editing', async ({ page }) => {
+  const post = postFor('read-only-preview', { title: '공개 글 제목', summary: '공개 글 요약', tags: ['기존태그'] });
+  const nextTitle = '편집 중인 제목';
+  const nextSummary = '저장 전 수정한 요약입니다.';
+  await mockApplication(page, [post]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/posts/${post.slug}`);
+  const publicHeader = page.locator('article header');
+  await expect(publicHeader.getByRole('heading', { level: 1, name: post.title })).toBeVisible();
+  await expect(publicHeader.locator('.post-summary')).toHaveText(post.summary);
+  await expect(publicHeader.getByRole('link', { name: '#기존태그' })).toBeVisible();
+
+  await page.goto(`/admin?section=posts&post=${post.id}`);
+  const inspector = page.locator('#post-inspector-panel');
+  const title = page.getByRole('textbox', { name: '글 제목' });
+  const summary = inspector.getByPlaceholder('글 요약...');
+  const editorTagInput = page.getByPlaceholder('#태그입력', { exact: true });
+  const inspectorTagInput = inspector.getByPlaceholder('태그 입력 후 Enter');
+  await expect(title).toHaveValue(post.title);
+  await title.fill(nextTitle);
+  await summary.fill(nextSummary);
+  await inspector.getByRole('button', { name: /^태그와 통계/ }).click();
+  await expect(inspectorTagInput).toBeEditable();
+  await editorTagInput.fill('새태그');
+  await editorTagInput.press('Enter');
+  await expect(inspector.getByRole('button', { name: '태그 삭제' })).toHaveCount(2);
+
+  const previewToggle = page.getByTestId('post-preview-toggle');
+  await previewToggle.click();
+  await expect(page.getByRole('heading', { level: 1, name: nextTitle })).toBeVisible();
+  const preview = page.getByTestId('post-editor-preview');
+  await expect(preview.locator('.post-summary')).toHaveText(nextSummary);
+  await expect(preview.getByText('#기존태그', { exact: true })).toBeVisible();
+  await expect(preview.getByText('#새태그', { exact: true })).toBeVisible();
+  await expect(preview.getByRole('link', { name: /^#/ })).toHaveCount(0);
+  await expect(title).toHaveCount(0);
+  await expect(summary).toBeHidden();
+  await expect(editorTagInput).toBeHidden();
+  await expect(inspectorTagInput).toBeHidden();
+  await expect(page.getByRole('button', { name: /^(태그 삭제|#기존태그|#새태그)$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '글 설정 열기' })).toBeDisabled();
+
+  await previewToggle.click();
+  await expect(preview).toHaveCount(0);
+  await expect(title).toHaveValue(nextTitle);
+  await expect(summary).toHaveValue(nextSummary);
+  await expect(editorTagInput).toBeEditable();
+  await expect(inspectorTagInput).toBeEditable();
+  await page.getByRole('button', { name: '#새태그', exact: true }).click();
+  await expect(inspector.getByRole('button', { name: '태그 삭제' })).toHaveCount(1);
+
+  await previewToggle.click();
+  await expect(preview).toBeVisible();
+  await expect(preview.getByText('#새태그', { exact: true })).toHaveCount(0);
+  await page.getByTestId('post-publish-button').click();
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: '발행 설정' }).getByPlaceholder('#태그입력')).toBeEditable();
+});
+
 for (const mode of ['blocked-read', 'full-write', 'invalid-values'] as const) {
   test(`admin filters remain usable with ${mode} browser preferences`, async ({ page }) => {
     await page.setViewportSize({ width: 1700, height: 1000 });

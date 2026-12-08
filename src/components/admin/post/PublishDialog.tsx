@@ -19,6 +19,7 @@ interface PublishDialogProps {
   status: PostStatus;
   slugTaken: boolean;
   saving: boolean;
+  error: string;
   tagInput: string;
   onTagInputChange: (value: string) => void;
   onTagKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void;
@@ -43,6 +44,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
   status,
   slugTaken,
   saving,
+  error,
   tagInput,
   onTagInputChange,
   onTagKeyDown,
@@ -56,6 +58,8 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
 }) => {
   const coverInputRef = React.useRef<HTMLInputElement>(null);
   const dialogRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const errorRef = React.useRef<HTMLParagraphElement>(null);
   const qualityAudit = React.useMemo(() => (
     open
       ? auditPostQuality(draft, status, { slugTaken })
@@ -70,7 +74,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
     document.body.style.overflow = 'hidden';
     const focusAnimationFrame = window.requestAnimationFrame(() => {
       dialogRef.current?.focus({ preventScroll: true });
-      if (dialogRef.current) dialogRef.current.scrollTop = 0;
+      if (contentRef.current) contentRef.current.scrollTop = 0;
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -80,15 +84,16 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
         return;
       }
 
-      if (event.key !== 'Tab' || !dialogRef.current) return;
-      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+      const dialog = dialogRef.current;
+      if (event.key !== 'Tab' || !dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
         'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      ));
+      )).filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0);
       if (focusable.length === 0) return;
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (document.activeElement === dialogRef.current) {
+      if (document.activeElement === dialog || !dialog.contains(document.activeElement)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       } else if (event.shiftKey && document.activeElement === first) {
@@ -108,6 +113,10 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
       previouslyFocused?.focus();
     };
   }, [onClose, open]);
+
+  React.useEffect(() => {
+    if (open && error) errorRef.current?.focus({ preventScroll: true });
+  }, [error, open]);
 
   if (!open) return null;
 
@@ -135,7 +144,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 px-4 py-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/20 px-2 sm:items-center sm:px-4 sm:py-6"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -146,275 +155,290 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
         aria-modal="true"
         aria-labelledby="publish-dialog-title"
         tabIndex={-1}
-        className="max-h-[calc(100vh-3rem)] w-full max-w-[820px] overflow-y-auto border border-[color:var(--border)] bg-[var(--surface)]"
+        className="flex max-h-[100dvh] w-full max-w-[820px] flex-col overflow-hidden border border-[color:var(--border)] bg-[var(--surface)] sm:max-h-[calc(100dvh-3rem)]"
       >
-        <div className="flex items-center justify-between border-b border-black px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-[color:var(--border)] px-4 py-3 sm:px-6 sm:py-4">
           <h2 id="publish-dialog-title" className="text-sm font-semibold text-[var(--text)]">발행 설정</h2>
           <span className="text-xs text-[var(--text-muted)]">저장 전 메타데이터 확인</span>
         </div>
 
-        <section
-          aria-labelledby="publish-quality-title"
-          className="mx-6 mt-6 border border-[color:var(--border)] bg-[var(--surface-muted)] p-4"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h3 id="publish-quality-title" className="text-sm font-semibold text-[var(--text)]">
-                발행 전 점검
-              </h3>
-              <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                필수 항목은 저장할 때 적용되며 권장 항목은 발행을 막지 않습니다.
-              </p>
-            </div>
-            <span
-              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                qualityAudit.requiredCount > 0
-                  ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
-                  : qualityAudit.warningCount > 0
-                    ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
-                    : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-800 dark:text-emerald-300'
-              }`}
-              aria-live="polite"
-            >
-              {qualityAudit.requiredCount > 0
-                ? `${qualityAudit.requiredCount}개 필수 확인`
-                : qualityAudit.warningCount > 0
-                  ? `${qualityAudit.warningCount}개 확인 권장`
-                  : '발행 준비 완료'}
-            </span>
-          </div>
-
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {qualityAudit.items.map(item => {
-              const warning = item.status === 'warning';
-              const required = item.status === 'required';
-              return (
-                <li
-                  key={item.id}
-                  data-quality-id={item.id}
-                  className="flex min-w-0 items-start gap-2 border-t border-[color:var(--border)] pt-2"
-                >
-                  <span
-                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                      required
-                        ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
-                        : warning
-                          ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
-                          : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {required || warning ? <AlertTriangle size={10} /> : <Check size={10} />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-[var(--text)]">
-                      {required ? '필수 · ' : warning ? '권장 · ' : '완료 · '}{item.label}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--text-muted)]">
-                      {item.detail}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <div className="grid gap-8 px-6 py-6 md:grid-cols-[minmax(0,1fr)_180px]">
-          <div className="min-w-0 space-y-1">
-            <p className="truncate text-xl font-semibold text-[var(--text)]">
-              {draft.title.trim() || '제목 없음'}
-            </p>
-
-            <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-5 text-sm">
-              <span className="font-semibold text-[var(--text)]">상태</span>
-              <div className="flex flex-wrap items-center gap-4 text-sm text-[var(--text-muted)]">
-                <label className="inline-flex items-center gap-1.5">
-                  <input
-                    type="radio"
-                    checked={status === 'published'}
-                    onChange={() => onStatusChange('published')}
-                  />
-                  공개
-                </label>
-                <label className="inline-flex items-center gap-1.5">
-                  <input
-                    type="radio"
-                    checked={isScheduled}
-                    onChange={() => onStatusChange('scheduled')}
-                  />
-                  예약
-                </label>
-                <label className="inline-flex items-center gap-1.5 text-[var(--text)]">
-                  <input
-                    type="radio"
-                    checked={isPrivate}
-                    onChange={() => onStatusChange('draft')}
-                  />
-                  비공개
-                </label>
+        <div ref={contentRef} data-testid="publish-dialog-content" className="min-h-0 overflow-y-auto overscroll-contain">
+          <section
+            aria-labelledby="publish-quality-title"
+            className="mx-4 mt-4 border border-[color:var(--border)] bg-[var(--surface-muted)] p-4 sm:mx-6 sm:mt-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 id="publish-quality-title" className="text-sm font-semibold text-[var(--text)]">
+                  발행 전 점검
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  필수 항목은 저장할 때 적용되며 권장 항목은 발행을 막지 않습니다.
+                </p>
               </div>
+              <span
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  qualityAudit.requiredCount > 0
+                    ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
+                    : qualityAudit.warningCount > 0
+                      ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
+                      : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-800 dark:text-emerald-300'
+                }`}
+                aria-live="polite"
+              >
+                {qualityAudit.requiredCount > 0
+                  ? `${qualityAudit.requiredCount}개 필수 확인`
+                  : qualityAudit.warningCount > 0
+                    ? `${qualityAudit.warningCount}개 확인 권장`
+                    : '발행 준비 완료'}
+              </span>
             </div>
 
-            <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
-              <span className="font-semibold text-[var(--text-muted)]">카테고리</span>
-              <CategoryPicker
-                categoryTree={categoryTree}
-                value={draft.category || DEFAULT_CATEGORY}
-                onChange={(category) => onUpdateDraft({ category })}
-                defaultOptionLabel={DEFAULT_CATEGORY}
-                recentStorageKey="hamlog:admin:editor-categories"
-                triggerClassName="flex h-9 w-full items-center justify-between border border-[color:var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] transition hover:border-[color:var(--accent)]"
-                panelClassName="absolute left-0 top-full z-[60] mt-2 w-full min-w-[280px] border border-[color:var(--border)] bg-[var(--surface)] p-4"
-              />
-            </div>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {qualityAudit.items.map(item => {
+                const warning = item.status === 'warning';
+                const required = item.status === 'required';
+                return (
+                  <li
+                    key={item.id}
+                    data-quality-id={item.id}
+                    className="flex min-w-0 items-start gap-2 border-t border-[color:var(--border)] pt-2"
+                  >
+                    <span
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                        required
+                          ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
+                          : warning
+                            ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
+                            : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {required || warning ? <AlertTriangle size={10} /> : <Check size={10} />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-[var(--text)]">
+                        {required ? '필수 · ' : warning ? '권장 · ' : '완료 · '}{item.label}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--text-muted)]">
+                        {item.detail}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
 
-            <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
-              <span className="font-semibold text-[var(--text-muted)]">발행일</span>
-              <input
-                type="date"
-                value={draft.publishedAt}
-                onChange={event => onUpdateDraft({ publishedAt: event.target.value })}
-                className="h-9 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--border)] focus:px-2"
-              />
-            </div>
+          <div className="grid gap-8 px-4 py-5 sm:px-6 sm:py-6 md:grid-cols-[minmax(0,1fr)_180px]">
+            <div className="min-w-0 space-y-1">
+              <p className="truncate text-xl font-semibold text-[var(--text)]">
+                {draft.title.trim() || '제목 없음'}
+              </p>
 
-            {isScheduled && (
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-5 text-sm">
+                <span className="font-semibold text-[var(--text)]">상태</span>
+                <div className="flex flex-wrap items-center gap-4 text-sm text-[var(--text-muted)]">
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="radio"
+                      checked={status === 'published'}
+                      onChange={() => onStatusChange('published')}
+                    />
+                    공개
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="radio"
+                      checked={isScheduled}
+                      onChange={() => onStatusChange('scheduled')}
+                    />
+                    예약
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-[var(--text)]">
+                    <input
+                      type="radio"
+                      checked={isPrivate}
+                      onChange={() => onStatusChange('draft')}
+                    />
+                    비공개
+                  </label>
+                </div>
+              </div>
+
               <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
-                <span className="font-semibold text-[var(--text-muted)]">예약일</span>
+                <span className="font-semibold text-[var(--text-muted)]">카테고리</span>
+                <CategoryPicker
+                  categoryTree={categoryTree}
+                  value={draft.category || DEFAULT_CATEGORY}
+                  onChange={(category) => onUpdateDraft({ category })}
+                  defaultOptionLabel={DEFAULT_CATEGORY}
+                  recentStorageKey="hamlog:admin:editor-categories"
+                  triggerClassName="flex h-9 w-full items-center justify-between border border-[color:var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] transition hover:border-[color:var(--accent)]"
+                  panelClassName="absolute left-0 top-full z-[60] mt-2 w-full min-w-[280px] border border-[color:var(--border)] bg-[var(--surface)] p-4"
+                />
+              </div>
+
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
+                <span className="font-semibold text-[var(--text-muted)]">발행일</span>
                 <input
-                  type="datetime-local"
-                  value={draft.scheduledAt}
-                  onChange={event => onUpdateDraft({ scheduledAt: event.target.value })}
+                  type="date"
+                  value={draft.publishedAt}
+                  onChange={event => onUpdateDraft({ publishedAt: event.target.value })}
                   className="h-9 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--border)] focus:px-2"
                 />
               </div>
-            )}
 
-            <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
-              <span className="font-semibold text-[var(--text-muted)]">URL</span>
-              <div className="min-w-0">
-                <input
-                  value={draft.slug}
-                  onChange={event => onUpdateDraft({ slug: event.target.value })}
-                  placeholder={slug}
-                  aria-label="글 URL"
-                  className="h-8 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[color:var(--border)] focus:px-2"
-                />
-                <p className="truncate text-[11px] text-[var(--text-muted)]">{postUrl}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-[64px_minmax(0,1fr)] border-b border-[color:var(--border)] py-3 text-sm">
-              <span className="pt-2 font-semibold text-[var(--text-muted)]">요약</span>
-              <textarea
-                value={draft.summary}
-                onChange={event => onUpdateDraft({ summary: event.target.value })}
-                rows={2}
-                placeholder="목록과 검색 결과에서 글의 핵심을 설명하는 구체적인 1~2문장"
-                aria-describedby="publish-summary-guidance"
-                className="w-full resize-none border border-transparent bg-transparent px-0 py-2 text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[color:var(--border)] focus:px-2"
-              />
-              <p
-                id="publish-summary-guidance"
-                className={`col-start-2 flex justify-between gap-3 pb-1 text-[11px] ${summaryNeedsWork ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}
-              >
-                <span>{summaryNeedsWork
-                  ? summaryGuidance
-                  : draft.seoDescription.trim()
-                    ? '글 목록 요약으로 사용됩니다.'
-                    : '글 목록과 검색 설명 기본값으로 사용됩니다.'}</span>
-                <span>{summaryLength}자</span>
-              </p>
-            </div>
-
-            <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
-              <span className="font-semibold text-[var(--text-muted)]">태그</span>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {draft.tags.map(tag => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => onRemoveTag(tag)}
-                    className="text-xs text-[var(--text-muted)] transition hover:text-red-500 dark:hover:text-red-300"
-                    title="태그 삭제"
-                  >
-                    #{tag}
-                  </button>
-                ))}
-                <input
-                  value={tagInput}
-                  onChange={event => onTagInputChange(event.target.value)}
-                  onKeyDown={onTagKeyDown}
-                  onBlur={onTagBlur}
-                  placeholder="#태그입력"
-                  className="min-w-[120px] flex-1 bg-transparent text-xs text-[var(--text-muted)] outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center py-3 text-sm">
-              <span className="font-semibold text-[var(--text-muted)]">옵션</span>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
-                <label className="inline-flex items-center gap-1.5">
+              {isScheduled && (
+                <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
+                  <span className="font-semibold text-[var(--text-muted)]">예약일</span>
                   <input
-                    type="checkbox"
-                    checked={draft.featured}
-                    onChange={event => onUpdateDraft({ featured: event.target.checked })}
+                    type="datetime-local"
+                    value={draft.scheduledAt}
+                    onChange={event => onUpdateDraft({ scheduledAt: event.target.value })}
+                    className="h-9 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--border)] focus:px-2"
                   />
-                  인기글
-                </label>
+                </div>
+              )}
+
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
+                <span className="font-semibold text-[var(--text-muted)]">URL</span>
+                <div className="min-w-0">
+                  <input
+                    value={draft.slug}
+                    onChange={event => onUpdateDraft({ slug: event.target.value })}
+                    placeholder={slug}
+                    aria-label="글 URL"
+                    className="h-8 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[color:var(--border)] focus:px-2"
+                  />
+                  <p className="truncate text-[11px] text-[var(--text-muted)]">{postUrl}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] border-b border-[color:var(--border)] py-3 text-sm">
+                <span className="pt-2 font-semibold text-[var(--text-muted)]">요약</span>
+                <textarea
+                  value={draft.summary}
+                  onChange={event => onUpdateDraft({ summary: event.target.value })}
+                  rows={2}
+                  placeholder="목록과 검색 결과에서 글의 핵심을 설명하는 구체적인 1~2문장"
+                  aria-describedby="publish-summary-guidance"
+                  className="w-full resize-none border border-transparent bg-transparent px-0 py-2 text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[color:var(--border)] focus:px-2"
+                />
+                <p
+                  id="publish-summary-guidance"
+                  className={`col-start-2 flex justify-between gap-3 pb-1 text-[11px] ${summaryNeedsWork ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}
+                >
+                  <span>{summaryNeedsWork
+                    ? summaryGuidance
+                    : draft.seoDescription.trim()
+                      ? '글 목록 요약으로 사용됩니다.'
+                      : '글 목록과 검색 설명 기본값으로 사용됩니다.'}</span>
+                  <span>{summaryLength}자</span>
+                </p>
+              </div>
+
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
+                <span className="font-semibold text-[var(--text-muted)]">태그</span>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  {draft.tags.map(tag => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => onRemoveTag(tag)}
+                      className="text-xs text-[var(--text-muted)] transition hover:text-red-500 dark:hover:text-red-300"
+                      title="태그 삭제"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                  <input
+                    value={tagInput}
+                    onChange={event => onTagInputChange(event.target.value)}
+                    onKeyDown={onTagKeyDown}
+                    onBlur={onTagBlur}
+                    placeholder="#태그입력"
+                    className="min-w-[120px] flex-1 bg-transparent text-xs text-[var(--text-muted)] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center py-3 text-sm">
+                <span className="font-semibold text-[var(--text-muted)]">옵션</span>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={draft.featured}
+                      onChange={event => onUpdateDraft({ featured: event.target.checked })}
+                    />
+                    인기글
+                  </label>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div>
-            <button
-              type="button"
-              onClick={() => coverInputRef.current?.click()}
-              className="flex aspect-square w-full flex-col items-center justify-center gap-3 border border-[color:var(--border)] bg-[var(--surface-muted)] text-sm text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)]"
-            >
-              {draft.cover ? (
-                <img src={draft.cover} alt="대표 이미지" className="h-full w-full object-cover" />
-              ) : (
-                <>
-                  <span className="text-3xl font-light">+</span>
-                  <span>대표이미지 추가</span>
-                </>
-              )}
-            </button>
-            <input
-              ref={coverInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={event => {
-                const file = event.target.files?.[0];
-                if (file) {
-                  void onCoverUpload?.(file);
-                }
-                event.target.value = '';
-              }}
-            />
+            <div>
+              <button
+                type="button"
+                onClick={() => coverInputRef.current?.click()}
+                className="flex aspect-square w-full flex-col items-center justify-center gap-3 border border-[color:var(--border)] bg-[var(--surface-muted)] text-sm text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)]"
+              >
+                {draft.cover ? (
+                  <img src={draft.cover} alt="대표 이미지" className="h-full w-full object-cover" />
+                ) : (
+                  <>
+                    <span className="text-3xl font-light">+</span>
+                    <span>대표이미지 추가</span>
+                  </>
+                )}
+              </button>
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={event => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    void onCoverUpload?.(file);
+                  }
+                  event.target.value = '';
+                }}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="flex justify-center gap-2 px-6 pb-6">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-11 min-w-20 rounded-full border border-[color:var(--border)] px-6 text-sm text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            onClick={() => void onConfirm()}
-            disabled={saving}
-            className="h-11 min-w-36 rounded-full bg-[var(--text)] px-7 text-sm font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50"
-          >
-            {confirmLabel}
-          </button>
+        <div className="shrink-0 border-t border-[color:var(--border)] bg-[var(--surface)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          {error && (
+            <p
+              ref={errorRef}
+              role="alert"
+              tabIndex={-1}
+              className="mb-2 max-h-[20dvh] overflow-y-auto break-words rounded border border-[color:var(--danger)] bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger)]"
+            >
+              {error}
+            </p>
+          )}
+          <div className="flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="min-h-11 min-w-0 flex-1 rounded-full border border-[color:var(--border)] px-3 text-sm text-[var(--text)] transition hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-w-20 sm:flex-none sm:px-6"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              onClick={() => void onConfirm()}
+              disabled={saving}
+              className="min-h-11 min-w-0 flex-1 rounded-full bg-[var(--text)] px-3 text-sm font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50 sm:min-w-36 sm:flex-none sm:px-7"
+            >
+              {confirmLabel}
+            </button>
+          </div>
         </div>
       </div>
     </div>

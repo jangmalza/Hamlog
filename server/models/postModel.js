@@ -171,10 +171,10 @@ export async function readPosts() {
 }
 
 /**
- * Writes all posts to the index, then rewrites only the individual files
- * whose stored text differs from the new version.
+ * Updates the index and rewrites only the individual files whose stored text
+ * differs. A journaled save can publish its index after the individual files.
  */
-export async function writePosts(posts) {
+export async function writePosts(posts, { indexLast = false } = {}) {
     const rendered = new Map();
     const normalized = posts.map(post => normalizePost(post, rendered));
     const previousEntries = new Map(indexCache?.entries.map(entry => [entry.json, entry]));
@@ -184,12 +184,14 @@ export async function writePosts(posts) {
     });
     renderedHtmlByContent = rendered;
 
-    // 1. Update Index
-    await writeJsonAtomic(postsFilePath, normalized);
-    const signature = await readIndexSignature();
-    indexCache = { signature, entries };
+    const writeIndex = async () => {
+        await writeJsonAtomic(postsFilePath, normalized);
+        const signature = await readIndexSignature();
+        indexCache = { signature, entries };
+    };
+    if (!indexLast) await writeIndex();
 
-    // 2. Update individual files. Comparing with the files on disk, not with the
+    // Update individual files. Comparing with the files on disk, not with the
     // previous index, also repairs files left stale by an interrupted write.
     await mkdir(postsDir, { recursive: true });
     // A later post wins a shared slug, as it did when every file was rewritten.
@@ -206,7 +208,7 @@ export async function writePosts(posts) {
         }
     }
 
-    // 3. Cleanup deleted posts individual files
+    // Clean up individual files for removed posts and old slugs.
     const files = await readdir(postsDir);
     const existingSlugs = new Set(normalized.map(p => `${p.slug}.json`));
     for (const file of files) {
@@ -218,6 +220,7 @@ export async function writePosts(posts) {
             }
         }
     }
+    if (indexLast) await writeIndex();
 }
 
 export async function ensurePostsFile() {

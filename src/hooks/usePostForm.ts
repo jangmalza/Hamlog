@@ -67,6 +67,7 @@ export const toDraft = (post?: Post): PostDraft => {
 
 export const usePostForm = (post: Post | null) => {
     const [draft, setDraftState] = useState<PostDraft>(() => toDraft(post || undefined));
+    const editorDocumentKey = useRef(0);
     const draftRef = useRef(draft);
     const sourcePostRef = useRef(post);
     // The version belongs to the draft being edited, not the latest list fetch.
@@ -129,9 +130,14 @@ export const usePostForm = (post: Post | null) => {
         if (changedDocument || untouched) {
             acceptedPostRef.current = null;
             draftBaseRef.current = { id: post?.id ?? null, updatedAt: post?.updatedAt ?? '' };
+            if (changedDocument) {
+                // Invalidate the editor history and pending uploads before
+                // replacing the draft. First saves keep the key above.
+                editorDocumentKey.current += 1;
+                setTagInput('');
+            }
             setDraft(toDraft(post || undefined));
             setSlugTouched(!!post);
-            if (changedDocument) setTagInput('');
         }
     }, [post, setDraft]);
 
@@ -187,6 +193,7 @@ export const usePostForm = (post: Post | null) => {
 
     return {
         draft,
+        editorDocumentKey,
         setDraft,
         getCurrentDraft,
         getDraftBaseUpdatedAt,

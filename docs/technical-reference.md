@@ -88,11 +88,11 @@ npm run verify:data
 - ESLint의 개발 의존성인 `js-yaml`은 잠금 파일에서 빈 매핑 병합의 자원 제한이 수정된 `4.3.2`를 사용합니다.
 - Tiptap 패키지는 `3.33.1`로 버전을 통일합니다. 업그레이드할 때는 에디터와 서버 HTML 렌더러를 함께 검증해야 합니다.
 - Express 4와 body-parser가 사용하는 `qs`는 `overrides`로 `6.17.1`을 사용합니다. `6.16.0`은 [콤마 형식 stringify 취약점](https://github.com/advisories/GHSA-6pq8-jhm2-2vcw) 범위에 들어갑니다. 상위 패키지에서 수정 버전을 지원하기 전까지 이 설정을 유지합니다.
-- Axios와 DOMPurify의 최소 버전을 각각 `1.20.0`, `3.4.16`으로 올리고, 잠금 파일의 Undici·ip-address·brace-expansion도 보안 수정 버전으로 갱신합니다. 운영 의존성과 개발 의존성을 포함한 `npm audit`를 함께 확인합니다.
-- DOMPurify의 최소 버전을 `3.4.17`로 올리고, 잠금 파일의 body-parser `1.20.9`, follow-redirects `1.16.2`, Undici `7.30.1`, ip-address `10.7.5`도 보안 수정 버전으로 갱신합니다. 각 패키지를 실제로 사용하는 상위 패키지 기준으로 해석한 버전을 회귀 테스트로 확인합니다.
+- DOMPurify와 React Router DOM의 최소 버전은 각각 `3.5.0`, `7.18.5`입니다. HamLog와 Mermaid가 사용하는 DOMPurify, React Router DOM이 사용하는 `react-router`, Happy DOM이 사용하는 `ws`(`8.23.0` 이상)를 실제 해석 경로에서 회귀 테스트로 확인합니다.
+- Axios는 `1.20.0` 이상을 사용합니다. 잠금 파일에는 보안 수정 버전의 body-parser `1.20.9`, follow-redirects `1.16.2`, Undici `7.30.1`, ip-address `10.7.5`와 brace-expansion을 유지합니다.
 - `@tiptap/html`의 서버 렌더러가 사용하는 Happy DOM은 [import alias 코드 실행 취약점](https://github.com/advisories/GHSA-834v-8h66-3h79)이 `21.0.4`에서 수정되었습니다. Tiptap `3.33.1`부터 `^21.0.4`를 지원하므로 `overrides` 고정을 제거했으며, 해석된 버전이 `21.0.4` 이상인지는 회귀 테스트로 확인합니다.
 - KaTeX는 `0.18.2` 이상을 사용하고 `overrides`로 Mermaid에도 같은 버전을 적용합니다. 잠금 파일의 `proxy-addr`도 `2.0.8` 이상으로 유지하여 IPv4-mapped IPv6 신뢰 주소 검사를 보호합니다.
-- 개발 도구의 `braces`에는 [중첩 패턴 처리 취약점](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)이 있으며 현재 수정 버전이 없습니다. Tailwind CSS 3의 개발 의존성이므로 전체 감사에는 경고가 남습니다. 자동 `npm audit fix --force`는 Tailwind CSS 4 전환을 요구하므로 별도로 호환성을 검증해야 합니다.
+- 개발 의존성은 TypeScript ESLint `8.73.0` 이상과 잠금 파일의 `cross-spawn 7.1.2`, `minimatch 11.0.11`을 사용합니다. Tailwind CSS가 사용하는 `sucrase 3.35.1`은 파일 탐색에 `tinyglobby`를 사용합니다. 기존 [`braces` 권고문](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)은 철회됐습니다.
 - Tiptap 3의 표·다단 메뉴는 Floating UI를 사용합니다. `tippy.js`는 자체 슬래시 명령 메뉴에서 여전히 필요합니다.
 - 의존성 변경 후 `npm ci`, `npm audit`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`를 실행합니다. 보안 회귀 테스트는 `server/tests/dependency-security.test.js`에 포함되어 있습니다.
 
@@ -105,6 +105,7 @@ npm run verify:data
 - 서버 저장 중 추가한 입력은 그대로 남으며, 저장된 부분과 아직 저장되지 않은 변경을 구분합니다. 새 글이 서버 ID를 받은 경우 추가 입력을 새 ID의 임시 저장본에 먼저 복사한 뒤 이전 키를 정리합니다.
 - 반복 저장·삭제 단축키는 요청 하나로 제한합니다. 글 전환 후 늦게 도착한 응답과 저장 이전에 시작한 목록 조회가 현재 편집본·목록을 되돌리지 않게 합니다. 초안의 기준 버전은 단순 목록 새로고침으로 변경하지 않습니다.
 - 기존 글 수정 API는 `expectedUpdatedAt` 문자열을 필수로 요구합니다. 누락·잘못된 타입은 428, 현재 저장 버전과 불일치는 409로 거부하며, 글 생성은 이 값을 요구하지 않습니다.
+- 글 생성·수정·이력 복구는 저장 전 상태를 데이터 디렉터리의 `post-save.json`에 기록합니다. 저장이 중단되면 다음 쓰기 요청을 처리하거나 서버를 시작하기 전에 인덱스·개별 파일·이력을 이전 저장 상태로 복원합니다. 복구가 끝나면 기존 버전으로 저장을 재시도할 수 있습니다. 무결성 검사는 복구 대기 상태를 실패로 보고합니다.
 - 기존 글은 본문 전체를 확인하기 전 편집을 열지 않습니다. 로딩 실패와 없는 글을 구분하고, 재시도할 때 요청한 글 주소를 유지합니다. 이미 편집 중인 글은 백그라운드 목록 오류로 초기화하지 않습니다.
 - 글을 열거나 테마를 전환할 때 에디터의 초기 정규화를 사용자 수정으로 기록하지 않습니다. 표·다단 레이아웃 메뉴는 본문이나 메뉴에 포커스가 있을 때 표시하며 키보드 조작과 실행 취소를 지원합니다.
 - 저장 중 인증이 만료되면 관리자 섹션과 글 ID를 유지한 채 재인증합니다. 기존 브라우저 복구본은 계속 보존하며 자동으로 서버에 덮어쓰지 않습니다.

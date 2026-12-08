@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { EditorView } from '@tiptap/pm/view';
@@ -13,22 +13,26 @@ import { promptForText } from '../utils/editorDialog';
 
 interface UseEditorImageControlsProps {
   editorRef: MutableRefObject<Editor | null>;
-  documentKey: string;
+  documentKeyRef: MutableRefObject<number>;
   maxUploadMb: number;
   uploadLocalImage: (file: File) => Promise<{ url: string; filename?: string }>;
 }
 
 export const useEditorImageControls = ({
   editorRef,
-  documentKey,
+  documentKeyRef,
   maxUploadMb,
   uploadLocalImage
 }: UseEditorImageControlsProps) => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const documentKeyRef = useRef(documentKey);
-  documentKeyRef.current = documentKey;
+  const mountedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const cleanupCancelledUpload = useCallback(async (uploaded: { filename?: string }) => {
     if (!uploaded.filename) return;
@@ -61,23 +65,21 @@ export const useEditorImageControls = ({
     const uploadDocumentKey = documentKeyRef.current;
     try {
       const uploaded = await uploadLocalImage(file);
-      if (documentKeyRef.current !== uploadDocumentKey) {
+      if (!mountedRef.current || documentKeyRef.current !== uploadDocumentKey) {
         await cleanupCancelledUpload(uploaded);
-        const message = '업로드 중 편집 중인 글이 바뀌어 이미지를 삽입하지 않았습니다. 다시 시도해 주세요.';
-        setUploadError(message);
-        throw new Error(message);
+        throw new Error('업로드 중 편집 중인 글이 바뀌어 이미지를 삽입하지 않았습니다. 다시 시도해 주세요.');
       }
       return uploaded;
     } catch (error) {
       const message = error instanceof Error && error.message
         ? error.message
         : '이미지 업로드에 실패했습니다.';
-      setUploadError(message);
+      if (mountedRef.current) setUploadError(message);
       throw error;
     } finally {
-      setUploadingImage(false);
+      if (mountedRef.current) setUploadingImage(false);
     }
-  }, [cleanupCancelledUpload, maxUploadMb, uploadLocalImage, validateImageFile]);
+  }, [cleanupCancelledUpload, documentKeyRef, maxUploadMb, uploadLocalImage, validateImageFile]);
 
   const uploadImageToEditor = useCallback(
     async (file: File) => {
@@ -135,7 +137,7 @@ export const useEditorImageControls = ({
           if (
             !currentEditor
             || currentEditor !== dropEditor
-            || currentEditor.state.doc !== dropDocument
+            || !currentEditor.state.doc.eq(dropDocument)
           ) {
             await cleanupCancelledUpload(uploaded);
             setUploadError('업로드 중 글 내용이 변경되어 이미지를 삽입하지 않았습니다. 다시 시도해 주세요.');

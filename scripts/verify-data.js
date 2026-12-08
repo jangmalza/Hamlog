@@ -8,6 +8,7 @@ const rootDir = path.resolve(__dirname, '..');
 const dataDir = path.resolve(process.env.HAMLOG_DATA_DIR || path.join(rootDir, 'server', 'data'));
 const requireData = process.env.HAMLOG_REQUIRE_DATA === 'true';
 const postsFilePath = path.join(dataDir, 'posts.json');
+const postSaveIntentPath = path.join(dataDir, 'post-save.json');
 const postsDir = path.join(dataDir, 'posts');
 const postViewsFilePath = path.join(dataDir, 'post-views.json');
 const analyticsFilePath = path.join(dataDir, 'analytics.json');
@@ -61,10 +62,14 @@ const verify = async () => {
   const hasPostsIndex = await pathExists(postsFilePath);
   const hasPostsDirectory = await pathExists(postsDir);
 
+  if (await pathExists(postSaveIntentPath)) {
+    errors.push('글 저장 복구 대기: 서버를 재시작하여 미완료 저장을 복구해 주세요.');
+  }
+
   if (!hasPostsIndex && !hasPostsDirectory) {
     if (requireData) {
       errors.push(`필수 글 데이터를 찾을 수 없습니다: ${dataDir}`);
-    } else {
+    } else if (errors.length === 0) {
       console.log('데이터 파일이 없어 무결성 점검을 건너뜁니다.');
       return;
     }
