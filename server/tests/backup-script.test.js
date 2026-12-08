@@ -338,7 +338,7 @@ printf '%s\\n' "$*" >> "$DOCKER_ARGS_LOG"
 if [ "$1" = "inspect" ]; then
   case "$*" in
     *State.Running*) printf '%s\\n' 'true' ;;
-    *Config.Image*) printf '%s\\n' 'legacy-root-image' ;;
+    *'{{.Image}}'*) printf '%s\\n' 'sha256:legacy-root-image' ;;
     *Config.User*) : ;;
   esac
 fi
@@ -357,7 +357,9 @@ fi
     });
 
     const calls = await readFile(dockerLog, 'utf8');
-    assert.match(calls, /run .*--user root .*legacy-root-image/);
+    assert.match(calls, /run .*--user root .*--entrypoint sh sha256:legacy-root-image/);
+    assert.match(calls, /exec node \/app\/scripts\/verify-data\.js/);
+    assert.match(calls, /exec node \/verify-data\.js/);
     assert.match(calls, /\.hamlog-verify\.[^ ]*\/data:\/app\/server\/data:ro/);
     assert.doesNotMatch(
       calls.split('\n').find(line => line.startsWith('run ')) ?? '',
