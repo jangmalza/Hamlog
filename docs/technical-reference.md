@@ -298,7 +298,9 @@ Compose는 앱 실행 전에 마운트 권한을 제한적으로 준비합니다
 ## CI/CD (GitHub Actions)
 `.github/workflows/docker-deploy.yml`은 GitHub 호스티드 러너에서만 실행됩니다. 운영 서버에는
 GitHub runner가 없으며, 저장소의 어떤 워크플로나 PR도 운영 서버에서 명령을 실행할 수 없습니다.
-- `main` push 시 테스트·E2E·Docker 스모크 테스트를 통과한 이미지만 GHCR에 `latest`와 `sha-<커밋>`으로 업로드
+- `main` 대상 PR에서 CI는 의존성 감사·린트·서버 테스트·브라우저 테스트를 실행하며, Docker 작업은 이미지 빌드와 스모크 테스트를 실행합니다.
+- CI는 E2E 실행 후 `.tmp/e2e/data`를 검사합니다. 데이터가 생성되지 않았거나 무결성 검사를 통과하지 못하면 CI가 실패합니다.
+- `main` 병합 후에는 배포 워크플로가 같은 CI를 병합 커밋에서 실행합니다. CI와 Docker 스모크 테스트를 통과한 이미지를 GHCR에 `latest`와 `sha-<커밋>`으로 업로드합니다.
 - 이미지 업로드 후 공개 헬스 API가 새 커밋 버전을 보고할 때까지 기다려 배포 반영을 확인(최대 약 23분)
 - GitHub 호스티드 러너가 15분마다 홈·헬스 API를 외부에서 점검
 
@@ -403,11 +405,7 @@ backup-hook /absolute/path/hamlog-....tar.gz /absolute/path/hamlog-....tar.gz.sh
 훅은 업로드와 원격 체크섬 확인까지 성공했을 때 0을 반환해야 합니다. 설정된 훅이 없으면 외부 전송은
 일어나지 않으며, 훅이 실패하면 로컬 백업은 보존되지만 해당 백업·배포 작업은 실패 처리됩니다.
 
-## Recommended Branch Protection
+## Branch Protection
 
-GitHub의 `main`과 `develop`에 다음 보호 규칙을 적용하는 것을 권장합니다.
-
-- Pull Request를 통한 변경만 허용
-- 병합 전 최신 CI 상태 검사 필수
-- 강제 푸시와 브랜치 삭제 금지
-- `main`은 운영 환경 승인 또는 지정 관리자 병합만 허용
+GitHub의 `main`은 PR을 통해 변경합니다. 병합하려면 GitHub Actions의 `quality`와
+`build-and-push` 검사를 통과해야 합니다. 강제 푸시와 브랜치 삭제도 금지합니다.
