@@ -139,6 +139,7 @@ trap 'handle_signal INT' INT
 trap 'handle_signal TERM' TERM
 
 verifier_path=""
+legacy_verifier_mount=()
 container_image=""
 container_runtime_user=""
 
@@ -149,19 +150,24 @@ if [ "$VERIFY_DATA" = true ] && [ "$has_source_content" = true ]; then
   fi
 
   verifier_path="$SCRIPT_DIR/verify-data.js"
-  if [ ! -f "$verifier_path" ]; then
-    echo "Data verifier not found: $verifier_path" >&2
-    exit 1
+  if [ -f "$verifier_path" ]; then
+    legacy_verifier_mount=(-v "$verifier_path:/verify-data.js:ro")
   fi
 
   if [ -n "$CONTAINER_NAME" ] && command -v docker >/dev/null 2>&1; then
-    container_image="$(docker inspect --format='{{.Config.Image}}' "$CONTAINER_NAME" 2>/dev/null || true)"
+    container_image="$(docker inspect --format='{{.Image}}' "$CONTAINER_NAME" 2>/dev/null || true)"
     container_runtime_user="$(docker inspect --format='{{.Config.User}}' "$CONTAINER_NAME" 2>/dev/null || true)"
   fi
 
-  if [ -z "$container_image" ] && ! command -v node >/dev/null 2>&1; then
-    echo "Data verification requires Node.js or an existing HamLog container image." >&2
-    exit 1
+  if [ -z "$container_image" ]; then
+    if [ ! -f "$verifier_path" ]; then
+      echo "Data verifier not found: $verifier_path" >&2
+      exit 1
+    fi
+    if ! command -v node >/dev/null 2>&1; then
+      echo "Data verification requires Node.js or an existing HamLog container image." >&2
+      exit 1
+    fi
   fi
 fi
 
@@ -208,12 +214,19 @@ elif [ "$VERIFY_DATA" = true ]; then
       --security-opt no-new-privileges \
       --user "$container_runtime_user" \
       -v "$verification_root/data:/app/server/data:ro" \
-      -v "$verifier_path:/verify-data.js:ro" \
+      "${legacy_verifier_mount[@]}" \
       -e HAMLOG_DATA_DIR=/app/server/data \
       -e HAMLOG_REQUIRE_DATA=true \
-      --entrypoint node \
+      --entrypoint sh \
       "$container_image" \
-      /verify-data.js
+      -c '
+        if [ -f /app/scripts/verify-data.js ]; then
+          echo "Verifying the backup with the running image verifier."
+          exec node /app/scripts/verify-data.js
+        fi
+        echo "Verifying the backup with the host verifier for a legacy image."
+        exec node /verify-data.js
+      '
   else
     HAMLOG_DATA_DIR="$verification_root/data" HAMLOG_REQUIRE_DATA=true node "$verifier_path"
   fi

@@ -310,6 +310,7 @@ GitHub runner가 없으며, 저장소의 어떤 워크플로나 PR도 운영 서
 운영 서버의 systemd 타이머가 GHCR의 공개 이미지를 직접 확인해 배포합니다(`scripts/server-deploy.sh`).
 - `hamlog-deploy.timer`: 2분마다 `latest` 이미지를 받아 실행 중인 컨테이너와 다를 때만 배포
 - 배포 전 `$HOME/hamlog-data`를 `$HOME/hamlog-backups`에 검증된 백업으로 남기고 30일간 보관
+- 각 Docker 이미지에 해당 커밋의 `scripts/verify-data.js`를 포함합니다. 새 컨테이너는 데이터 초기화와 복구가 끝난 뒤 이 검증기로 운영 데이터를 검사하며, 통과한 뒤에만 HTTP 요청을 받습니다.
 - 새 컨테이너의 로컬 및 `HAMLOG_PUBLIC_URL` 공개 헬스 응답에서 커밋 버전과 데이터 쓰기를 확인
 - 헬스체크 실패 시 직전 컨테이너로 자동 롤백하고, 그 이미지는 새 이미지가 올라올 때까지 다시 시도하지 않음
 - `hamlog-backup.timer`: 매일 03:17(KST)에 같은 백업을 실행하고 30일간 보관
@@ -343,6 +344,7 @@ GHCR 패키지 `ghcr.io/jangmalza/hamlog`는 공개로 두어 서버에 레지�
 ## Backup and Restore
 
 운영 배포는 데이터와 업로드를 잠시 멈춘 뒤 일관된 `tar.gz` 백업과 SHA-256 체크섬을 생성합니다.
+백업 검사에는 실행 중이던 컨테이너의 정확한 이미지에 포함된 검증기를 사용합니다. 검증기가 포함되지 않은 이전 이미지나 Docker 없이 실행하는 경우에는 호스트에 있는 검증기를 사용합니다.
 수동 백업도 같은 스크립트를 사용할 수 있습니다.
 
 ```bash
