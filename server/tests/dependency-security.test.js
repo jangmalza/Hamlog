@@ -13,6 +13,8 @@ const sharpRequire = createRequire(require.resolve('sharp'));
 const axiosRequire = createRequire(require.resolve('axios'));
 const cheerioRequire = createRequire(require.resolve('cheerio'));
 const tiptapHtmlRequire = createRequire(require.resolve('@tiptap/html/server'));
+const happyDomRequire = createRequire(tiptapHtmlRequire.resolve('happy-dom'));
+const reactRouterDomRequire = createRequire(require.resolve('react-router-dom'));
 const sharp = require('sharp');
 const { gte } = sharpRequire('semver');
 
@@ -153,10 +155,12 @@ const resolvedVersion = (load, name) => {
 
 for (const [name, consumer, load, minimum, advisories] of [
   ['body-parser', 'express', expressRequire, '1.20.9', 'GHSA-27r3-jxmh-p828'],
-  ['dompurify', 'hamlog', require, '3.4.17', 'GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr, GHSA-c6gr-qvv4-5v3f'],
-  ['dompurify', 'mermaid', mermaidRequire, '3.4.17', 'GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr, GHSA-c6gr-qvv4-5v3f'],
+  ['dompurify', 'hamlog', require, '3.5.0', 'GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j'],
+  ['dompurify', 'mermaid', mermaidRequire, '3.5.0', 'GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j'],
   ['follow-redirects', 'axios', axiosRequire, '1.16.1', 'GHSA-q3jh-wrc6-jgq8, GHSA-8r9p-f939-6h3c'],
   ['happy-dom', '@tiptap/html', tiptapHtmlRequire, '21.0.4', 'GHSA-834v-8h66-3h79'],
+  ['react-router', 'react-router-dom', reactRouterDomRequire, '7.18.5', 'GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj'],
+  ['ws', 'happy-dom', happyDomRequire, '8.23.0', 'GHSA-37g9-w4hg-h9qr'],
   ['undici', 'cheerio', cheerioRequire, '7.30.1', 'GHSA-4qv8-2p9j-2685, GHSA-f72v-6w45-q472, GHSA-xjj6-f33q-929c']
 ]) {
   test(`${consumer} resolves patched ${name} (${advisories})`, () => {

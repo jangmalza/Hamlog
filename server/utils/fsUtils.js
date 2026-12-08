@@ -41,3 +41,14 @@ export async function writeFileAtomic(filePath, content) {
 export async function writeJsonAtomic(filePath, data) {
     await writeFileAtomic(filePath, JSON.stringify(data, null, 2));
 }
+
+export async function syncDirectory(directory) {
+    // Windows does not support opening directories with fs.open().
+    if (process.platform === 'win32') return;
+    const handle = await open(directory, 'r');
+    try {
+        await handle.sync();
+    } finally {
+        await handle.close();
+    }
+}

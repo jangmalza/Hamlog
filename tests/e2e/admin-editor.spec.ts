@@ -689,6 +689,91 @@ test('admin editor drags existing images into an undoable side-by-side layout', 
   }
 });
 
+for (const method of ['file picker', 'drag-and-drop'] as const) {
+  test(`a ${method} image upload inserts after the first draft save assigns its ID`, async ({ page }) => {
+    const title = `E2E first save with ${method} image ${Date.now()}`;
+    const body = method === 'file picker' ? '이미지 업로드가 진행 중인 초안 본문' : '';
+    let postId: string | null = null;
+    let releaseUpload = () => {};
+    const uploadGate = new Promise<void>(resolve => { releaseUpload = resolve; });
+
+    await openAdminEditor(page);
+    const editor = page.locator('.ProseMirror');
+    const save = page.getByRole('button', { name: '초안 저장', exact: true });
+    await page.getByRole('textbox', { name: '글 제목' }).fill(title);
+    if (body) await editor.fill(body);
+    await page.route('**/api/uploads', async route => {
+      await uploadGate;
+      await route.continue();
+    });
+
+    try {
+      const uploadStarted = page.waitForRequest(request => (
+        request.method() === 'POST' && new URL(request.url()).pathname === '/api/uploads'
+      ));
+      const file = {
+        name: 'draft-image.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQImWP4////fwAJ+wP9CNHoHgAAAABJRU5ErkJggg==', 'base64')
+      };
+      if (method === 'file picker') {
+        await page.getByTestId('editor-image-input').setInputFiles(file);
+      } else {
+        const dataTransfer = await page.evaluateHandle(({ name, mimeType, bytes }) => {
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([Uint8Array.from(bytes)], name, { type: mimeType }));
+          return transfer;
+        }, { name: file.name, mimeType: file.mimeType, bytes: [...file.buffer] });
+        const box = await editor.boundingBox();
+        if (!box) throw new Error('본문 편집 영역을 찾을 수 없습니다.');
+        await editor.dispatchEvent('drop', { dataTransfer, clientX: box.x + 12, clientY: box.y + 18 });
+        await dataTransfer.dispose();
+      }
+      await uploadStarted;
+
+      const firstSave = page.waitForResponse(response => (
+        response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/posts'
+      ));
+      await save.click();
+      const created = await firstSave;
+      expect(created.status()).toBe(201);
+      const saved = await created.json() as { id: string; contentHtml?: string };
+      postId = saved.id;
+      expect(saved.contentHtml ?? '').not.toContain('<img');
+      await expect(page).toHaveURL(new RegExp(`post=${postId}`));
+      await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+
+      const uploadFinished = page.waitForResponse(response => (
+        response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/uploads'
+      ));
+      releaseUpload();
+      const uploaded = await uploadFinished;
+      expect(uploaded.status()).toBe(201);
+      const { url } = await uploaded.json() as { url: string };
+      const image = editor.locator('img');
+      await expect(image).toHaveCount(1);
+      await expect(image).toHaveAttribute('src', url);
+      if (body) await expect(editor).toContainText(body);
+      await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+
+      const nextSave = page.waitForResponse(response => (
+        response.request().method() === 'PUT' && new URL(response.url()).pathname === `/api/posts/${postId}`
+      ));
+      await save.click();
+      const updated = await nextSave;
+      expect(updated.status()).toBe(200);
+      expect(await updated.json()).toMatchObject({ id: postId, title });
+      await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+      await page.reload();
+      await expect(editor.locator('img')).toHaveAttribute('src', url);
+    } finally {
+      releaseUpload();
+      await page.unroute('**/api/uploads');
+      if (postId) await deletePostFromAdmin(page, postId);
+    }
+  });
+}
+
 test('image upload never inserts into a different post after navigation', async ({ page }) => {
   const uniqueId = Date.now();
   const firstTitle = `E2E upload race source ${uniqueId}`;
@@ -1174,8 +1259,98 @@ test('failed publish validation keeps the editor in draft status', async ({ page
   await dialog.getByRole('button', { name: '공개 발행' }).click();
 
   await expect(dialog).toBeVisible();
-  await expect(page.getByText('본문 내용을 입력하세요.')).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveText('본문 내용을 입력하세요.');
   await expect(page.getByLabel('현재 글 상태: 초안')).toHaveText('초안');
+});
+
+test('publish errors stay in the dialog and retry keeps the entered values', async ({ page }) => {
+  const title = `Publish retry ${Date.now()}`;
+  const slug = `publish-retry-${Date.now()}`;
+  const summary = '발행에 실패한 후에도 남아 있어야 할 요약입니다.';
+  const errorMessage = '일시적으로 발행하지 못했습니다.';
+  const attempts: unknown[] = [];
+  let postId: string | null = null;
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAdminEditor(page);
+  await page.getByRole('textbox', { name: '글 제목' }).fill(title);
+  await page.locator('.ProseMirror').fill('발행 재시도 후에도 보존할 본문입니다.');
+  await page.route('**/api/posts', async route => {
+    if (route.request().method() === 'POST') {
+      attempts.push(route.request().postDataJSON());
+      if (attempts.length === 1) {
+        return route.fulfill({ status: 500, json: { message: errorMessage } });
+      }
+    }
+    await route.continue();
+  });
+
+  try {
+    await page.getByTestId('post-publish-button').click();
+    const dialog = page.getByRole('dialog', { name: '발행 설정' });
+    const visibility = dialog.getByRole('radio', { name: '공개', exact: true });
+    const slugInput = dialog.getByRole('textbox', { name: '글 URL' });
+    const summaryInput = dialog.getByPlaceholder('목록과 검색 결과에서 글의 핵심을 설명하는 구체적인 1~2문장');
+    const tags = dialog.getByPlaceholder('#태그입력');
+    const publish = dialog.getByRole('button', { name: '공개 발행' });
+    await visibility.check();
+    await slugInput.fill(slug);
+    await summaryInput.fill(summary);
+    await tags.fill('재시도');
+    await tags.press('Enter');
+    await publish.click();
+
+    const error = dialog.getByRole('alert');
+    await expect(error).toHaveText(errorMessage);
+    await expect(error).toBeInViewport();
+    await expect(error).toBeFocused();
+    await expect(page.getByTestId('post-command-bar').getByText(errorMessage)).toHaveCount(0);
+    await expect(slugInput).toHaveValue(slug);
+    await expect(summaryInput).toHaveValue(summary);
+    await expect(dialog.getByRole('button', { name: '#재시도', exact: true })).toBeVisible();
+    await expect(visibility).toBeChecked();
+    await expect(publish).toBeEnabled();
+
+    const retry = page.waitForResponse(response => (
+      response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/posts'
+    ));
+    await publish.click();
+    const saved = await retry;
+    expect(saved.status()).toBe(201);
+    const post = await saved.json() as { id: string; slug: string; summary: string; tags: string[] };
+    postId = post.id;
+    expect(post).toMatchObject({ slug, summary, tags: ['재시도'] });
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('발행되었습니다.', { exact: true })).toBeVisible();
+  } finally {
+    await page.unroute('**/api/posts');
+    if (postId) await deletePostFromAdmin(page, postId);
+  }
+});
+
+test('mobile publish actions remain in view while the dialog fields scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openAdminEditor(page);
+  await page.getByRole('textbox', { name: '글 제목' }).fill('모바일 발행 버튼 검증');
+  await page.getByTestId('post-publish-button').click();
+
+  const dialog = page.getByRole('dialog', { name: '발행 설정' });
+  const cancel = dialog.getByRole('button', { name: '취소', exact: true });
+  const publish = dialog.getByRole('button', { name: '비공개 저장' });
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(publish).toBeInViewport({ ratio: 1 });
+  const initialY = (await publish.boundingBox())?.y ?? -1;
+
+  const fields = dialog.getByTestId('publish-dialog-content');
+  await fields.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(() => fields.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(publish).toBeInViewport({ ratio: 1 });
+  expect((await publish.boundingBox())?.y).toBeCloseTo(initialY, 0);
+  await cancel.click();
+  await expect(dialog).toBeHidden();
 });
 
 test('publish dialog reports a duplicate post URL before saving', async ({ page }) => {

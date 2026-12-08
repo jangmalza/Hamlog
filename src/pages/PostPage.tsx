@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, Calendar, ChevronLeft } from 'lucide-react';
 import ErrorBoundary from '../components/ErrorBoundary';
 import LoadingSpinner from '../components/LoadingSpinner';
+import PostArticleHeader from '../components/PostArticleHeader';
 import PostContent from '../components/PostContent';
 import PostCard from '../components/PostCard';
 import { HomeFooter } from '../components/HomeFooter';
@@ -353,7 +354,7 @@ const PostPage: React.FC = () => {
               </Link>
 
               <article className="relative space-y-8">
-                <header className="angular-panel rounded-2xl border border-[color:var(--border)] bg-[var(--surface)] p-5 sm:p-6 lg:p-7">
+                <PostArticleHeader post={post}>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)] sm:gap-4">
                     <button
                       type="button"
@@ -379,25 +380,7 @@ const PostPage: React.FC = () => {
                     )}
                   </div>
 
-                  <h1 className="mt-4 break-keep font-display text-[1.02rem] font-semibold leading-[1.45] tracking-[-0.025em] text-[var(--text)] sm:text-[1.35rem] lg:text-[1.75rem]">
-                    {post.title}
-                  </h1>
-
-                  <p className="post-summary mt-3 text-sm leading-7 text-[var(--text-muted)]">
-                    {post.summary}
-                  </p>
-
-                  {post.tags.length > 0 && (
-                    <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">
-                      {post.tags.map(tag => (
-                        <Link key={tag} to={`/?${new URLSearchParams({ tag })}#writing`}
-                          className="inline-flex min-h-11 max-w-full items-center break-words hover:text-[var(--accent-strong)] hover:underline">
-                          #{tag}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </header>
+                </PostArticleHeader>
 
                 <TableOfContents
                   key={post.slug}

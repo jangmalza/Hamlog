@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import AdminHeader from '../components/admin/AdminHeader';
 import AdminNotice from '../components/admin/AdminNotice';
@@ -7,7 +7,6 @@ import CategorySection from '../components/admin/sections/CategorySection';
 import DashboardSection from '../components/admin/sections/DashboardSection';
 import ProfileSection from '../components/admin/sections/ProfileSection';
 import CommentModerationSection from '../components/admin/sections/CommentModerationSection';
-import PostEditor from '../components/admin/PostEditor';
 import { useAdminDataBootstrap } from '../hooks/useAdminDataBootstrap';
 import { useCategoryManagement } from '../hooks/useCategoryManagement';
 import { useDashboardStats } from '../hooks/useDashboardStats';
@@ -21,11 +20,14 @@ import type { Post } from '../data/blogData';
 import type { AdminSection } from '../types/admin';
 import { DEFAULT_CATEGORY } from '../utils/category';
 import { ADMIN_SECTIONS } from '../utils/adminSections';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import * as authApi from '../api/authApi';
 import { useAnalyticsSummary } from '../hooks/useAnalyticsSummary';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import PostTrashDialog from '../components/admin/post/PostTrashDialog';
 import LoadingSpinner from '../components/LoadingSpinner';
+
+const PostEditor = lazyWithRetry(() => import('../components/admin/PostEditor'));
 
 const AdminPage: React.FC = () => {
   const posts = usePostStore(state => state.posts);
@@ -379,27 +381,33 @@ const AdminPage: React.FC = () => {
                         </button>
                       </div>
                     )}
-                    <PostEditor
-                      post={activePost}
-                      requestedPostId={activeId}
-                      onSaveSuccess={handleSaveSuccess}
-                      onDeleteSuccess={handleDeleteSuccess}
-                      categoryTree={categoryTree}
-                      onLoadCategories={loadCategories}
-                      onDirtyChange={setEditorDirty}
-                      postListOpen={postListVisible}
-                      focusMode={writingFocus}
-                      onToggleFocus={() => setWritingFocus(value => !value)}
-                      onTogglePostList={() => {
-                        setWritingFocus(false);
-                        if (isWideWorkspace) {
-                          setDesktopPostListOpen(open => writingFocus || !open);
-                        } else {
-                          setPostListVisibility(true);
-                        }
-                      }}
-                      onNewPost={handleNew}
-                    />
+                    <Suspense fallback={(
+                      <div role="status">
+                        <LoadingSpinner message="편집기를 불러오는 중..." />
+                      </div>
+                    )}>
+                      <PostEditor
+                        post={activePost}
+                        requestedPostId={activeId}
+                        onSaveSuccess={handleSaveSuccess}
+                        onDeleteSuccess={handleDeleteSuccess}
+                        categoryTree={categoryTree}
+                        onLoadCategories={loadCategories}
+                        onDirtyChange={setEditorDirty}
+                        postListOpen={postListVisible}
+                        focusMode={writingFocus}
+                        onToggleFocus={() => setWritingFocus(value => !value)}
+                        onTogglePostList={() => {
+                          setWritingFocus(false);
+                          if (isWideWorkspace) {
+                            setDesktopPostListOpen(open => writingFocus || !open);
+                          } else {
+                            setPostListVisibility(true);
+                          }
+                        }}
+                        onNewPost={handleNew}
+                      />
+                    </Suspense>
                   </>
                 )}
               </div>

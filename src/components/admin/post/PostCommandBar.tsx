@@ -182,11 +182,12 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
           <button
             type="button"
             onClick={onToggleInspector}
+            disabled={previewMode}
             aria-expanded={inspectorOpen}
             aria-controls="post-inspector-panel"
             aria-label={inspectorOpen ? '글 설정 닫기' : '글 설정 열기'}
             title={inspectorOpen ? '글 설정 닫기' : '글 설정 열기'}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] sm:min-h-9 sm:min-w-0"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-50 sm:min-h-9 sm:min-w-0"
           >
             <SlidersHorizontal size={15} />
             <span className="hidden sm:inline">글 설정</span>

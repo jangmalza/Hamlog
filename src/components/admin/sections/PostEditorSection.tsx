@@ -99,7 +99,7 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [desktopInspectorOpen, setDesktopInspectorOpen] = useState(true);
   const isDesktopWorkspace = useMediaQuery('(min-width: 1024px)');
-  const inspectorOpen = !focusMode && (isDesktopWorkspace ? desktopInspectorOpen : mobileInspectorOpen);
+  const inspectorOpen = !focusMode && !uiState.previewMode && (isDesktopWorkspace ? desktopInspectorOpen : mobileInspectorOpen);
   const sectionRef = useRef<HTMLDivElement>(null);
   const commandBarRef = useRef<HTMLDivElement>(null);
   const { draft, categoryTree, revisions, contentStats, currentCoverUrl, editor } = data;
@@ -230,12 +230,12 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
         </div>
       </div>
 
-      <div className={`mx-auto grid min-w-0 max-w-[1500px] gap-4 px-3 ${desktopInspectorOpen && !focusMode ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+      <div className={`mx-auto grid min-w-0 max-w-[1500px] gap-4 px-3 ${inspectorOpen ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
         <div className="min-w-0">
           <PostEditorCanvas
             editor={editor}
             previewMode={previewMode}
-            contentHtml={draft.contentHtml}
+            draft={draft}
             currentCoverUrl={currentCoverUrl}
             onLink={onLink}
             onToolbarUpload={onToolbarUpload}
@@ -265,29 +265,31 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
             </div>
           </PostEditorCanvas>
 
-          <div className="mx-auto flex min-h-[54px] w-full max-w-[920px] items-end px-0 pb-7 pt-1 sm:px-3 lg:px-6">
-            <div className="flex w-full flex-wrap items-center gap-2">
-              {draft.tags.map(tag => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => onRemove(tag)}
-                  className="text-xs text-[var(--text-muted)] transition hover:text-red-500 dark:hover:text-red-300"
-                  title="태그 삭제"
-                >
-                  #{tag}
-                </button>
-              ))}
-              <input
-                value={tagInput}
-                onChange={event => onInputChange(event.target.value)}
-                onKeyDown={onKeyDown}
-                onBlur={onBlur}
-                placeholder="#태그입력"
-                className="min-w-[140px] flex-1 bg-transparent text-xs text-[var(--text-muted)] outline-none placeholder:text-[var(--text-muted)]"
-              />
+          {!previewMode && (
+            <div className="mx-auto flex min-h-[54px] w-full max-w-[920px] items-end px-0 pb-7 pt-1 sm:px-3 lg:px-6">
+              <div className="flex w-full flex-wrap items-center gap-2">
+                {draft.tags.map(tag => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => onRemove(tag)}
+                    className="text-xs text-[var(--text-muted)] transition hover:text-red-500 dark:hover:text-red-300"
+                    title="태그 삭제"
+                  >
+                    #{tag}
+                  </button>
+                ))}
+                <input
+                  value={tagInput}
+                  onChange={event => onInputChange(event.target.value)}
+                  onKeyDown={onKeyDown}
+                  onBlur={onBlur}
+                  placeholder="#태그입력"
+                  className="min-w-[140px] flex-1 bg-transparent text-xs text-[var(--text-muted)] outline-none placeholder:text-[var(--text-muted)]"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="h-8" />
         </div>

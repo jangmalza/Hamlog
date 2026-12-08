@@ -18,6 +18,82 @@ async function login(page: Page) {
   expect(response.ok()).toBe(true);
 }
 
+test('undo and redo cannot cross from one post into another or into a new draft', async ({ page }) => {
+  await login(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const first = fixturePost('undo-isolation-first', '실행 취소 검증 A');
+  const second = fixturePost('undo-isolation-second', '실행 취소 검증 B');
+  await page.route('**/api/posts**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/posts') return route.fulfill({ json: { posts: [first, second], total: 2 } });
+    if (path.endsWith('/revisions')) return route.fulfill({ json: [] });
+    await route.continue();
+  });
+  await page.goto(`/admin?section=posts&post=${first.id}`);
+  const editor = page.locator('.ProseMirror');
+  await expect(editor).toHaveText(`${first.title} 본문`);
+  await editor.fill('A에서 작성한 수정');
+  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#admin-post-list-panel').getByText(second.title, { exact: true }).click();
+  await expect(editor).toHaveText(`${second.title} 본문`);
+
+  await editor.press('Control+z');
+  await expect(editor).toHaveText(`${second.title} 본문`);
+  await editor.press('Control+Shift+z');
+  await expect(editor).toHaveText(`${second.title} 본문`);
+  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+
+  await editor.fill('B에서 작성한 수정');
+  await editor.press('Control+z');
+  await expect(editor).toHaveText(`${second.title} 본문`);
+  await editor.press('Control+Shift+z');
+  await expect(editor).toHaveText('B에서 작성한 수정');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByTestId('post-command-bar').getByRole('button', { name: '새 글 작성' }).click();
+  await expect(editor).toHaveText('');
+  await editor.press('Control+z');
+  await editor.press('Control+Shift+z');
+  await expect(editor).toHaveText('');
+});
+
+test('the first draft save preserves both undo and redo after receiving the post ID', async ({ page }) => {
+  await login(page);
+  const created = fixturePost('first-save-history', '첫 저장 이력 검증');
+  await page.route('**/api/posts**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/posts' && request.method() === 'GET') return route.fulfill({ json: { posts: [], total: 0 } });
+    if (path === '/api/posts' && request.method() === 'POST') {
+      return route.fulfill({ status: 201, json: { ...created, ...request.postDataJSON() } });
+    }
+    if (path.endsWith('/revisions')) return route.fulfill({ json: [] });
+    await route.continue();
+  });
+  await page.goto('/admin?section=posts');
+  await page.getByRole('textbox', { name: '글 제목' }).fill(created.title);
+  const editor = page.locator('.ProseMirror');
+  await editor.fill('첫 편집');
+  // Wait for the first edit's autosave so the second edit is a separate undo step.
+  await expect(page.getByText('브라우저에 보관됨', { exact: true })).toBeVisible();
+  await editor.press('End');
+  await page.keyboard.insertText(' 두 번째 편집');
+  await expect(editor).toHaveText('첫 편집 두 번째 편집');
+  await editor.press('Control+z');
+  await expect(editor).toHaveText('첫 편집');
+
+  await page.getByRole('button', { name: '초안 저장', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`post=${created.id}`));
+  await expect(editor).toHaveText('첫 편집');
+  await editor.press('Control+Shift+z');
+  await expect(editor).toHaveText('첫 편집 두 번째 편집');
+  await editor.press('Control+z');
+  await expect(editor).toHaveText('첫 편집');
+  await editor.press('Control+z');
+  await expect(editor).toHaveText('');
+});
+
 test('a new-post save preserves later typing, migrates recovery and rejects repeated shortcuts', async ({ page }) => {
   await login(page);
   let release = () => {};

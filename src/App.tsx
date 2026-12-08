@@ -1,5 +1,5 @@
-import { Suspense, lazy } from 'react';
-import type { ComponentType, ReactNode } from 'react';
+import { Suspense } from 'react';
+import type { ReactNode } from 'react';
 import { Link, createBrowserRouter, RouterProvider } from 'react-router-dom';
 import LoadingSpinner from './components/LoadingSpinner';
 import AdminGuard from './pages/AdminGuard';
@@ -7,33 +7,8 @@ import HomePage from './pages/HomePage';
 import PublicAnalyticsTracker from './components/analytics/PublicAnalyticsTracker';
 import { useRobots, useSeo } from './hooks/useSeo';
 import { useSchema } from './hooks/useSchema';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-// Helper to auto-reload page on chunk load error (deployment update)
-type LazyImport = Promise<{ default: ComponentType<object> }>;
-
-const isChunkLoadError = (error: unknown) => {
-  if (!(error instanceof Error)) return false;
-  return (
-    error.message.includes('Failed to fetch dynamically imported module')
-    || error.message.includes('Importing a module script failed')
-  );
-};
-
-const lazyWithRetry = (importFn: () => LazyImport) => {
-  return lazy(async () => {
-    try {
-      return await importFn();
-    } catch (error: unknown) {
-      // If the error confirms a missing chunk (version mismatch), reload the page
-      if (isChunkLoadError(error)) {
-        window.location.reload();
-      }
-      throw error;
-    }
-  });
-};
-
-// Lazy load pages with retry
 const PostPage = lazyWithRetry(() => import('./pages/PostPage'));
 const AdminPage = lazyWithRetry(() => import('./pages/AdminPage'));
 

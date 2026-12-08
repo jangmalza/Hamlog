@@ -30,6 +30,12 @@
   --bg-overlay: none;
 }
 
+@media (min-width: 1024px) and (pointer: fine) {
+  :root {
+    font-size: 93.75%;
+  }
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #10151e;
