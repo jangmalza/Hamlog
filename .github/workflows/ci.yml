@@ -1,7 +1,7 @@
 name: CI
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -10,6 +10,7 @@ on:
   pull_request:
     branches: [ develop, main ]
   workflow_dispatch:
+  workflow_call:
 
 jobs:
   quality:
@@ -38,9 +39,6 @@ jobs:
       - name: Test
         run: npm run test
 
-      - name: Verify data integrity
-        run: npm run verify:data
-
       - name: Build
         run: npm run build
 
@@ -49,6 +47,12 @@ jobs:
 
       - name: E2E Test
         run: npm run test:e2e
+
+      - name: Verify E2E data integrity
+        env:
+          HAMLOG_DATA_DIR: .tmp/e2e/data
+          HAMLOG_REQUIRE_DATA: 'true'
+        run: npm run verify:data
 
       - name: Upload Playwright artifacts
         if: failure()
