@@ -86,7 +86,8 @@ case "$command" in
 esac
 `;
 
-// Health responses come from FAKE_HEALTH; every other URL succeeds.
+// Health responses come from FAKE_HEALTH. A site's front page fails for the first
+// FAKE_PAGE_FAILURES requests; every other URL succeeds.
 const fakeCurlSource = `#!/usr/bin/env bash
 for argument in "$@"; do
   if [[ "$argument" == */api/health ]]; then
@@ -96,6 +97,14 @@ for argument in "$@"; do
       exit 0
     fi
     exit 7
+  fi
+  if [[ "$argument" =~ ^https?://[^/]+/$ ]]; then
+    requests=$(( $(cat "$CURL_PAGE_REQUESTS" 2>/dev/null || echo 0) + 1 ))
+    printf '%s' "$requests" > "$CURL_PAGE_REQUESTS"
+    if [ "$requests" -le "\${FAKE_PAGE_FAILURES:-0}" ]; then
+      echo 'curl: (22) The requested URL returned error: 502' >&2
+      exit 22
+    fi
   fi
 done
 exit 0
@@ -149,6 +158,7 @@ async function createServer({ appEnv = 'JWT_SECRET=jwt\nADMIN_PASSWORD=admin\n' 
     PATH: `${fakeBin}:${process.env.PATH}`,
     DOCKER_ARGS_LOG: path.join(root, 'docker.log'),
     CURL_ARGS_LOG: path.join(root, 'curl.log'),
+    CURL_PAGE_REQUESTS: path.join(root, 'curl-page-requests'),
     DOCKER_STATE_DIR: dockerState,
     HAMLOG_DEPLOY_ENV_FILE: path.join(root, 'missing-deploy.env'),
     HAMLOG_APP_ENV_FILE: path.join(root, 'hamlog.env'),
@@ -249,6 +259,45 @@ test('a failed health check restores the previous container and skips that image
     const next = await runScript(deployScriptPath, ['deploy'], { ...server.env, FAKE_PULLED_ID: 'sha256:newer' });
     assert.equal(next.code, 0, next.stderr);
     await assert.rejects(access(path.join(server.stateDir, 'failed-image')));
+  } finally {
+    await rm(server.root, { recursive: true, force: true });
+  }
+});
+
+test('a public page check that fails briefly does not roll back a healthy release', async () => {
+  const server = await createServer();
+  try {
+    // The release itself is healthy; only the first requests through the public route fail.
+    const result = await runScript(deployScriptPath, ['deploy'], {
+      ...server.env, HAMLOG_PUBLIC_URL: 'https://blog.test/', FAKE_PAGE_FAILURES: '2'
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Deployed abc1234\./);
+    assert.equal(await readFile(server.env.CURL_PAGE_REQUESTS, 'utf8'), '3');
+    assert.match(await readFile(server.env.CURL_ARGS_LOG, 'utf8'), /https:\/\/blog\.test\/api\/health/);
+    assert.equal(await server.dockerState('new-exists'), 'true');
+    assert.equal(await server.dockerState('old-name'), 'removed');
+    await assert.rejects(access(path.join(server.stateDir, 'failed-image')));
+  } finally {
+    await rm(server.root, { recursive: true, force: true });
+  }
+});
+
+test('a public page that keeps failing restores the previous container after bounded retries', async () => {
+  const server = await createServer();
+  try {
+    const result = await runScript(deployScriptPath, ['deploy'], {
+      ...server.env, HAMLOG_PUBLIC_URL: 'https://blog.test', FAKE_PAGE_FAILURES: '1000'
+    });
+    assert.equal(result.code, 1);
+    // The journal names the check that failed and why.
+    assert.match(result.stderr, /Public page check failed after 15 attempts: https:\/\/blog\.test\/ .*502/);
+    assert.match(result.stderr, /failed; the previous version was restored/);
+    assert.equal(await readFile(server.env.CURL_PAGE_REQUESTS, 'utf8'), '15');
+    assert.equal(await server.dockerState('old-name'), 'hamlog');
+    assert.equal(await server.dockerState('old-running'), 'true');
+    assert.equal(await server.dockerState('new-exists'), 'false');
+    assert.equal(await readFile(path.join(server.stateDir, 'failed-image'), 'utf8'), 'sha256:new');
   } finally {
     await rm(server.root, { recursive: true, force: true });
   }

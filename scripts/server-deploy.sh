@@ -275,6 +275,24 @@ wait_for_health() {
   return 1
 }
 
+# The front page is served through the public route (DNS, edge, tunnel), where one
+# slow or failed response says nothing about the release. Only a page that stays
+# unavailable fails the deployment.
+wait_for_page() {
+  local url="$1"
+  local attempt=0
+  local error=''
+  while [ "$attempt" -lt 15 ]; do
+    if error=$(curl -fsS --max-time 10 -o /dev/null "$url" 2>&1); then
+      return 0
+    fi
+    attempt=$((attempt + 1))
+    sleep 2
+  done
+  echo "Public page check failed after $attempt attempts: $url ($error)" >&2
+  return 1
+}
+
 verify_persistent_writes() {
   docker exec "$APP_NAME" node -e \
     "const fs = require('node:fs'); const created = []; try { for (const dir of ['/app/server/data', '/app/server/uploads']) created.push(fs.mkdtempSync(dir + '/.hamlog-write-check-')); } finally { for (const path of created.reverse()) fs.rmSync(path, { recursive: true, force: true }); }"
@@ -291,7 +309,7 @@ wait_for_deployment_health() {
   fi
 
   wait_for_health "${PUBLIC_URL%/}/api/health" "$expected_version" || return 1
-  curl -fsS --max-time 10 "${PUBLIC_URL%/}/" >/dev/null
+  wait_for_page "${PUBLIC_URL%/}/"
 }
 
 wait_for_container_health() {
