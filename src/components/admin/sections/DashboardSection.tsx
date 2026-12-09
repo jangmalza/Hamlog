@@ -33,16 +33,16 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
       onRefresh={onRefreshAnalytics}
     />
 
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
+    <div className="grid rounded-lg border border-[color:var(--border)] sm:grid-cols-2 xl:grid-cols-4">
+      <div className="px-4 py-3">
+        <p className="text-[10px] text-[var(--text-muted)]">
           전체 글
         </p>
         <p className="mt-1 font-display text-xl font-semibold">{totalPosts}</p>
         <p className="text-xs text-[var(--text-muted)]">전체 기준</p>
       </div>
-      <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
+      <div className="px-4 py-3">
+        <p className="text-[10px] text-[var(--text-muted)]">
           발행
         </p>
         <p className="mt-1 font-display text-xl font-semibold">
@@ -52,8 +52,8 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
           현재 공개 {stats.visibleCount}
         </p>
       </div>
-      <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
+      <div className="px-4 py-3">
+        <p className="text-[10px] text-[var(--text-muted)]">
           예약
         </p>
         <p className="mt-1 font-display text-xl font-semibold">
@@ -61,8 +61,8 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
         </p>
         <p className="text-xs text-[var(--text-muted)]">예약 대기 포함</p>
       </div>
-      <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
+      <div className="px-4 py-3">
+        <p className="text-[10px] text-[var(--text-muted)]">
           초안
         </p>
         <p className="mt-1 font-display text-xl font-semibold">
@@ -81,15 +81,15 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
           </span>
         </div>
         {stats.recentPublished.length > 0 ? (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3">
             {stats.recentPublished.map(post => (
               <li key={post.id}>
                 <button
                   type="button"
                   onClick={() => onSelectPost(post)}
-                  className="w-full rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-left transition hover:border-[color:var(--accent)]"
+                  className="group w-full border-t border-[color:var(--border)] py-2.5 text-left"
                 >
-                  <p className="text-sm font-semibold text-[var(--text)]">
+                  <p className="text-sm font-semibold text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
                     {post.title}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
@@ -114,15 +114,15 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
           </span>
         </div>
         {stats.upcomingScheduled.length > 0 ? (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3">
             {stats.upcomingScheduled.map(post => (
               <li key={post.id}>
                 <button
                   type="button"
                   onClick={() => onSelectPost(post)}
-                  className="w-full rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-left transition hover:border-[color:var(--accent)]"
+                  className="group w-full border-t border-[color:var(--border)] py-2.5 text-left"
                 >
-                  <p className="text-sm font-semibold text-[var(--text)]">
+                  <p className="text-sm font-semibold text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
                     {post.title}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
@@ -149,11 +149,11 @@ const DashboardSection: React.FC<DashboardSectionProps> = ({
           </span>
         </div>
         {stats.topCategories.length > 0 ? (
-          <div className="mt-3 space-y-2">
+          <div className="mt-3">
             {stats.topCategories.map(category => (
               <div
                 key={category.name}
-                className="flex items-center justify-between rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)]"
+                className="flex items-center justify-between border-t border-[color:var(--border)] py-2 text-sm text-[var(--text)]"
               >
                 <span>{category.name}</span>
                 <span className="text-xs text-[var(--text-muted)]">

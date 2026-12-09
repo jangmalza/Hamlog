@@ -63,12 +63,12 @@ export const PostListSection = ({
                         {normalizedQuery ? '검색 결과' : selectedSeries ? '시리즈 글' : selectedTag ? '태그 글' : '전체 글'}
                     </h2>
                 </div>
-                <span className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)]">
+                <span className="text-xs tabular-nums text-[var(--text-muted)]">
                     {searchLoading && filteredPosts.length === 0 ? '검색 중' : searchError && filteredPosts.length === 0 ? '검색 실패' : `${searchTotal}편`}
                 </span>
             </div>
             <div className="mt-4 max-w-xl">
-                <label htmlFor="post-search" className="text-xs font-semibold tracking-[0.18em] text-[var(--text-muted)]">글 검색</label>
+                <label htmlFor="post-search" className="text-xs text-[var(--text-muted)]">글 검색</label>
                 <div className="mt-2 flex gap-2">
                     <input
                         id="post-search"
@@ -84,11 +84,11 @@ export const PostListSection = ({
                         aria-describedby="post-search-status"
                         aria-controls="post-search-results"
                         placeholder="제목, 본문, 태그, 시리즈로 검색"
-                        className="angular-control min-h-11 min-w-0 flex-1 border border-[color:var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--accent)]"
+                        className="min-h-11 min-w-0 flex-1 border-0 border-b border-[color:var(--border-strong)] bg-transparent px-0 py-2 text-sm text-[var(--text)] outline-none transition-colors focus:border-[color:var(--accent)]"
                     />
                     {searchQuery && (
                         <button type="button" onClick={onClearSearch} aria-label="검색 초기화"
-                            className="min-h-11 shrink-0 rounded border border-[color:var(--border)] px-3 text-xs text-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+                            className="min-h-11 shrink-0 px-2 text-xs text-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
                             지우기
                         </button>
                     )}
@@ -101,16 +101,16 @@ export const PostListSection = ({
                 </p>
                 {(selectedTag || selectedSeries) && <div aria-label="선택한 읽기 조건" className="mt-3 flex flex-wrap gap-2">
                     {selectedTag && <button type="button" onClick={() => onClearReaderFilter('tag')} aria-label={`태그 ${selectedTag} 해제`}
-                        className="min-h-11 max-w-full break-words rounded-lg border border-[color:var(--border)] bg-[var(--accent-soft)] px-3 py-2 text-left text-xs text-[var(--accent-strong)]">
+                        className="min-h-11 max-w-full break-words rounded bg-[var(--accent-soft)] px-3 py-2 text-left text-xs text-[var(--accent-strong)]">
                         태그 #{selectedTag} · 해제
                     </button>}
                     {selectedSeries && <button type="button" onClick={() => onClearReaderFilter('series')} aria-label={`시리즈 ${selectedSeries} 해제`}
-                        className="min-h-11 max-w-full break-words rounded-lg border border-[color:var(--border)] bg-[var(--accent-soft)] px-3 py-2 text-left text-xs text-[var(--accent-strong)]">
+                        className="min-h-11 max-w-full break-words rounded bg-[var(--accent-soft)] px-3 py-2 text-left text-xs text-[var(--accent-strong)]">
                         시리즈 {selectedSeries} · 해제
                     </button>}
                 </div>}
             </div>
-            <div className="mt-5 grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
+            <div className="mt-6 grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-12">
                 <CategorySidebar
                     categoryTree={categoryTree}
                     selectedCategory={selectedCategory}
@@ -119,7 +119,7 @@ export const PostListSection = ({
 
                 <div id="post-search-results" className="min-w-0 space-y-4" aria-busy={searchLoading}>
                     {searchError && (
-                        <div role="alert" className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-6 text-center">
+                        <div role="alert" className="py-6 text-center">
                             <p className="break-words text-sm text-[var(--text-muted)]">{searchError}</p>
                             <button type="button" onClick={onRetrySearch}
                                 className="mt-4 min-h-11 rounded border border-[color:var(--border)] px-4 text-sm text-[var(--text)]">
@@ -128,7 +128,7 @@ export const PostListSection = ({
                         </div>
                     )}
                     {filteredPosts.length > 0 && (
-                        <div className="grid gap-3">
+                        <div className="border-t border-[color:var(--border)]">
                             {filteredPosts.map((post, index) => (
                                 <PostCard key={post.id} post={post} variant="compact" index={index}
                                     searchQuery={normalizedQuery} searchExcerpt={post.searchExcerpt} returnTo={returnTo} />
@@ -144,7 +144,7 @@ export const PostListSection = ({
                     </div>}
 
                     {filteredPosts.length === 0 && hasLoaded && !loading && !error && !searchLoading && !searchError && (
-                        <div className="angular-panel rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-6 text-center">
+                        <div className="py-10 text-center">
                             <h3 className="font-display text-lg font-semibold">
                                 조건에 맞는 글이 없어요
                             </h3>
@@ -156,7 +156,7 @@ export const PostListSection = ({
                                     <button
                                         type="button"
                                         onClick={() => onSelectCategory(null)}
-                                        className="angular-control rounded-lg border border-[color:var(--border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]"
+                                        className="min-h-11 rounded border border-[color:var(--border)] px-4 text-xs text-[var(--text-muted)]"
                                     >
                                         카테고리 해제
                                     </button>

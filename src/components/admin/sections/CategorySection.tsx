@@ -54,7 +54,7 @@ const CategorySection: React.FC<CategorySectionProps> = ({
       <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--text-muted)]">
+            <p className="text-[10px] text-[var(--text-muted)]">
               카테고리 관리
             </p>
             <h2 className="mt-0.5 font-display text-lg font-semibold text-[var(--text)]">
@@ -65,7 +65,7 @@ const CategorySection: React.FC<CategorySectionProps> = ({
             type="button"
             onClick={onReload}
             disabled={categoriesLoading}
-            className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-[11px] font-semibold text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             새로고침
           </button>

@@ -44,7 +44,7 @@ export default function SidebarFilters({
         <button
           type="button"
           onClick={() => setExpanded(value => !value)}
-          className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-3 py-2 text-[11px] font-semibold text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--text)]"
+          className="py-2 text-[11px] font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text)]"
         >
           {expanded ? '필터 숨기기' : `필터 열기${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
         </button>
@@ -64,17 +64,17 @@ export default function SidebarFilters({
       </div>
 
       {expanded && (
-        <div className="space-y-3 rounded-xl border border-[color:var(--border)] bg-[var(--surface-muted)] p-3">
-          <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-1">
             {statusFilters.map(option => (
               <button
                 key={option.key}
                 type="button"
                 onClick={() => onFilterStatusChange(option.key)}
-                className={`rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                className={`rounded-md px-3 py-2 text-left text-xs font-semibold transition-colors ${
                   filterStatus === option.key
-                    ? 'border-[color:var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                    : 'border-[color:var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[color:var(--accent)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--surface-muted)] text-[var(--text)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 <span>{option.label}</span>
@@ -97,16 +97,16 @@ export default function SidebarFilters({
           />
 
           {quickCategoryNodes.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1">
               {quickCategoryNodes.map(node => (
                 <button
                   key={node.id}
                   type="button"
                   onClick={() => onFilterCategoryChange(node.name)}
-                  className={`rounded-lg border px-3 py-1.5 text-[11px] transition ${
+                  className={`rounded px-2 py-1 text-[11px] transition-colors ${
                     normalizeCategoryKey(filterCategory) === normalizeCategoryKey(node.name)
-                      ? 'border-[color:var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                      : 'border-[color:var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[color:var(--accent)] hover:text-[var(--text)]'
+                      ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   {node.name} · {node.count}
@@ -116,12 +116,12 @@ export default function SidebarFilters({
           )}
 
           {(filterStatus !== 'all' || filterCategory !== 'all') && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
               {filterStatus !== 'all' && (
                 <button
                   type="button"
                   onClick={() => onFilterStatusChange('all')}
-                  className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--text)]"
+                  className="text-[11px] text-[var(--text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--text)]"
                 >
                   상태 해제
                 </button>
@@ -130,7 +130,7 @@ export default function SidebarFilters({
                 <button
                   type="button"
                   onClick={() => onFilterCategoryChange('all')}
-                  className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--text)]"
+                  className="text-[11px] text-[var(--text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--text)]"
                 >
                   카테고리 해제
                 </button>

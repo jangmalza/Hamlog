@@ -60,7 +60,7 @@ export const TableOfContents = ({ editor }: TableOfContentsProps) => {
 
     return (
         <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <h3 className="text-xs font-bold text-[var(--text-muted)]">
                 목차
             </h3>
             <ul className="space-y-1">

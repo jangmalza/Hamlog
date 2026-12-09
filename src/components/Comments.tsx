@@ -185,12 +185,12 @@ export const Comments: React.FC<CommentsProps> = ({ postId }) => {
             {/* List */}
             <div className="space-y-6 mb-10">
                 {listError && (
-                    <div role="alert" className="rounded-lg border border-[var(--border)] p-4 text-sm text-[var(--text-muted)]">
+                    <div role="alert" className="text-sm text-[var(--text-muted)]">
                         <p>{listError}</p>
                         <button
                             type="button"
                             onClick={() => void fetchComments()}
-                            className="mt-3 rounded-lg border border-[var(--border)] px-4 py-2 font-semibold text-[var(--text)]"
+                            className="mt-3 min-h-11 rounded border border-[var(--border)] px-4 text-[var(--text)]"
                         >
                             댓글 다시 불러오기
                         </button>
@@ -229,8 +229,8 @@ export const Comments: React.FC<CommentsProps> = ({ postId }) => {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-3 rounded-lg bg-[var(--surface-muted)] p-4">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">댓글 쓰기</h4>
+            <form onSubmit={handleSubmit} className="space-y-3">
+                <h4 className="text-xs text-[var(--text-muted)]">댓글 쓰기</h4>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <input
                         type="text"
@@ -278,7 +278,7 @@ export const Comments: React.FC<CommentsProps> = ({ postId }) => {
                     <button
                         type="submit"
                         disabled={!canSubmit}
-                        className="bg-[var(--text)] text-[var(--bg)] px-4 py-2 rounded text-xs font-bold uppercase tracking-wider hover:opacity-80 disabled:opacity-50"
+                        className="bg-[var(--text)] text-[var(--bg)] px-4 py-2 rounded text-xs font-semibold hover:opacity-80 disabled:opacity-50"
                     >
                         {submitting ? '등록 중...' : '등록'}
                     </button>

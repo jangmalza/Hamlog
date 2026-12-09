@@ -17,14 +17,14 @@ interface PostCardProps {
 
 // Sub-components
 const CategoryBadge: React.FC<{ category?: string; className?: string }> = ({ category, className }) => (
-  <span className={`angular-chip rounded-lg border border-[color:var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-strong)] ${className}`}>
+  <span className={`text-[11px] font-semibold text-[var(--accent-strong)] ${className ?? ''}`}>
     {category ?? '미분류'}
   </span>
 );
 
 const PostMeta: React.FC<{ post: Post; className?: string }> = ({ post, className }) => {
   return (
-    <p className={`text-[10px] uppercase tracking-[0.2em] text-[var(--text-muted)] ${className}`}>
+    <p className={`text-xs tabular-nums text-[var(--text-muted)] ${className ?? ''}`}>
       {formatDate(post.publishedAt)}
     </p>
   );
@@ -35,7 +35,7 @@ const TagList: React.FC<{ tags: string[] }> = ({ tags }) => (
     {tags.map(tag => (
       <span
         key={tag}
-        className="angular-chip rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]"
+        className="text-[11px] text-[var(--text-muted)]"
       >
         #{tag}
       </span>
@@ -49,7 +49,7 @@ const PostViewCount: React.FC<{ views?: number }> = ({ views }) => {
 
   return (
     <span
-      className="ml-auto shrink-0 whitespace-nowrap text-[10px] tabular-nums text-[var(--text-muted)]"
+      className="ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums text-[var(--text-muted)]"
       aria-label={`조회 ${formattedViews}회`}
       data-testid="post-view-count"
     >
@@ -85,7 +85,7 @@ const PostImage: React.FC<PostImageProps> = ({ post, variant, eager = false, pri
       ]);
 
   const wrapperClass = variant === 'featured'
-    ? "angular-control relative overflow-hidden rounded-lg"
+    ? "angular-control overflow-hidden rounded-lg"
     : "angular-control overflow-hidden rounded-lg md:h-24 md:w-40";
 
   const imgClass = variant === 'featured'
@@ -109,11 +109,6 @@ const PostImage: React.FC<PostImageProps> = ({ post, variant, eager = false, pri
         decoding="async"
         fetchPriority={priority ? 'high' : eager ? 'auto' : 'low'}
       />
-      {variant === 'featured' && (
-        <span className="angular-chip absolute left-3 top-3 rounded-lg border border-[color:var(--border)] bg-[var(--surface-strong)] px-2 py-0.5 text-[10px] uppercase tracking-[0.25em] text-[var(--text-muted)] backdrop-blur-sm">
-          {post.category ?? '미분류'}
-        </span>
-      )}
     </div>
   );
 };
@@ -128,8 +123,8 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
   const entranceClass = animateEntrance ? 'animate-slide-up motion-reduce:animate-none' : '';
 
   const containerClass = isFeatured
-    ? `group flex h-full flex-col gap-2.5 border border-[color:var(--border)] bg-[var(--surface)] p-3.5 transition-colors hover:border-[color:var(--border-strong)] ${entranceClass}`
-    : `group flex flex-col gap-3 border border-[color:var(--border)] bg-[var(--surface)] p-3.5 transition-colors hover:border-[color:var(--border-strong)] ${entranceClass}`;
+    ? `group flex h-full flex-col gap-2.5 ${entranceClass}`
+    : `group flex flex-col gap-2.5 border-b border-[color:var(--border)] py-5 ${entranceClass}`;
 
   return (
     <Link
@@ -147,34 +142,28 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
             eager={index < 3}
             priority={index === 0}
           />
-          <PostMeta post={post} />
-          <h3 className="font-display text-base font-bold leading-snug text-[var(--text)]">
+          <div className="flex items-center gap-3">
+            <PostMeta post={post} />
+            <PostViewCount views={post.views} />
+          </div>
+          <h3 className="font-display text-base font-bold leading-snug text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
             {post.title}
           </h3>
           <p className="text-xs text-[var(--text-muted)] line-clamp-2">{post.summary}</p>
-          <div className="mt-auto">
-            <div className="flex flex-wrap items-center gap-2">
-              <CategoryBadge category={post.category} />
-              <TagList tags={post.tags} />
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <span className="group/link inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--accent-strong)]">
-                Read
-                <span aria-hidden="true" className="transition-transform group-hover/link:translate-x-1">&rarr;</span>
-              </span>
-              <PostViewCount views={post.views} />
-            </div>
+          <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <CategoryBadge category={post.category} />
+            <TagList tags={post.tags} />
           </div>
         </>
       ) : (
         // Compact Layout
         <>
-          <PostMeta post={post} className="text-xs" />
+          <PostMeta post={post} />
           <div className="flex flex-col gap-3 md:flex-row">
             <PostImage post={post} variant="compact" />
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
               <div className="space-y-1">
-                <h3 className="break-words font-display text-base font-semibold text-[var(--text)]">
+                <h3 className="break-words font-display text-base font-semibold text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
                   <SearchHighlight text={post.title} query={searchQuery} />
                 </h3>
                 <p className="line-clamp-2 break-words text-xs leading-relaxed text-[var(--text-muted)]">
@@ -182,8 +171,8 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
                 </p>
               </div>
               <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                  <CategoryBadge category={post.category} className="px-2 py-0.5 text-[10px]" />
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <CategoryBadge category={post.category} />
                   <TagList tags={post.tags} />
                 </div>
                 <PostViewCount views={post.views} />

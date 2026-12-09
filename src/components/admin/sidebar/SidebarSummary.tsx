@@ -10,21 +10,21 @@ export default function SidebarSummary({
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[color:var(--border)] pb-4">
       <div className="space-y-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[var(--text-muted)]">
+          <p className="text-[10px] font-semibold text-[var(--text-muted)]">
             글 관리
           </p>
           <h2 className="mt-1 font-display text-lg font-semibold text-[var(--text)]">
             {totalCount}개 글
           </h2>
         </div>
-        <div className="flex flex-wrap gap-2 text-[11px] text-[var(--text-muted)]">
-          <span className="rounded-full border border-[color:var(--border)] bg-[var(--surface-muted)] px-2.5 py-1">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] tabular-nums text-[var(--text-muted)]">
+          <span>
             초안 {statusCount.draft}
           </span>
-          <span className="rounded-full border border-[color:var(--border)] bg-[var(--surface-muted)] px-2.5 py-1">
+          <span>
             예약 {statusCount.scheduled}
           </span>
-          <span className="rounded-full border border-[color:var(--border)] bg-[var(--surface-muted)] px-2.5 py-1">
+          <span>
             발행 {statusCount.published}
           </span>
         </div>

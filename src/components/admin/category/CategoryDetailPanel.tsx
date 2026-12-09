@@ -84,7 +84,7 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
           <>
             <div className="space-y-2">
               <div className="space-y-1">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
                   선택한 카테고리
                 </p>
                 <h3 className="text-lg font-semibold text-[var(--text)]">
@@ -95,46 +95,46 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-x-2.5 gap-y-1">
                 {normalizeCategoryKey(activeCategory.name) === normalizeCategoryKey(defaultCategory) && (
-                  <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-strong)]">
+                  <span className="text-[11px] font-semibold text-[var(--accent-strong)]">
                     기본 카테고리
                   </span>
                 )}
                 {managedCategoryIds.has(activeCategory.id) ? (
-                  <span className="rounded-md bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text)]">
+                  <span className="text-[11px] text-[var(--text-muted)]">
                     관리 대상
                   </span>
                 ) : (
-                  <span className="rounded-md bg-red-100 dark:bg-red-400/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-300">
+                  <span className="text-[11px] font-semibold text-red-600 dark:text-red-300">
                     자동 감지
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-2 py-2 text-center">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <div className="mt-4 grid grid-cols-3 gap-2 border-y border-[color:var(--border)] py-3">
+              <div>
+                <div className="text-[10px] text-[var(--text-muted)]">
                   전체
                 </div>
-                <div className="mt-1 text-base font-semibold text-[var(--text)]">
+                <div className="mt-0.5 text-base font-semibold tabular-nums text-[var(--text)]">
                   {activeCategory.count}
                 </div>
               </div>
-              <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-2 py-2 text-center">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <div>
+                <div className="text-[10px] text-[var(--text-muted)]">
                   직속
                 </div>
-                <div className="mt-1 text-base font-semibold text-[var(--text)]">
+                <div className="mt-0.5 text-base font-semibold tabular-nums text-[var(--text)]">
                   {activeCategory.directCount}
                 </div>
               </div>
-              <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-2 py-2 text-center">
-                <div className="text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <div>
+                <div className="text-[10px] text-[var(--text-muted)]">
                   하위
                 </div>
-                <div className="mt-1 text-base font-semibold text-[var(--text)]">
+                <div className="mt-0.5 text-base font-semibold tabular-nums text-[var(--text)]">
                   {activeCategory.children.length}
                 </div>
               </div>
@@ -142,7 +142,7 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
 
             <div className="mt-4 space-y-2.5">
               <div className="space-y-1">
-                <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                <label className="text-[10px] font-semibold text-[var(--text-muted)]">
                   이름
                 </label>
                 <input
@@ -153,7 +153,7 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                <label className="text-[10px] font-semibold text-[var(--text-muted)]">
                   상위 카테고리
                 </label>
                 <select
@@ -191,7 +191,7 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
                   </button>
                 </div>
               ) : (
-                <p className="rounded-lg border border-dashed border-[color:var(--border)] px-3 py-2 text-xs leading-5 text-[var(--text-muted)]">
+                <p className="text-xs leading-5 text-[var(--text-muted)]">
                   {normalizeCategoryKey(activeCategory.name) === normalizeCategoryKey(defaultCategory)
                     ? '기본 카테고리는 이름과 위치를 수정할 수 없습니다.'
                     : '자동 감지 카테고리는 글 데이터에서 생성된 항목입니다. 이름 변경은 관련 글을 정리한 뒤 반영하는 편이 안전합니다.'}
@@ -199,9 +199,9 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
               )}
             </div>
 
-            <div className="mt-4 rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-3">
+            <div className="mt-5 border-t border-[color:var(--border)] pt-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                <p className="text-[10px] font-semibold text-[var(--text-muted)]">
                   하위 카테고리
                 </p>
                 <span className="text-[11px] text-[var(--text-muted)]">
@@ -235,7 +235,7 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
                       key={child.id}
                       type="button"
                       onClick={() => onSelectCategory(child.id)}
-                      className="rounded-md border border-[color:var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--text)]"
+                      className="rounded bg-[var(--surface-muted)] px-2 py-1 text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text)]"
                     >
                       {child.name} · {child.count}
                     </button>
@@ -249,7 +249,7 @@ const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({
             </div>
           </>
         ) : (
-          <div className="rounded-lg border border-dashed border-[color:var(--border)] px-4 py-12 text-center text-sm text-[var(--text-muted)]">
+          <div className="px-4 py-12 text-center text-sm text-[var(--text-muted)]">
             카테고리를 선택하면 상세 정보가 여기에 표시됩니다.
           </div>
         )}

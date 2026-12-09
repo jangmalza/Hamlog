@@ -91,13 +91,13 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
         >
           <span
             aria-label={`현재 글 상태: ${statusLabel}`}
-            className="rounded-full border border-[color:var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-medium text-[var(--text-muted)]"
+            className="font-semibold text-[var(--text)]"
             title="상태 변경은 발행 설정에서 할 수 있습니다."
           >
             {statusLabel}
           </span>
           {isDirty && (
-            <span className="rounded-full bg-amber-50 dark:bg-amber-400/10 px-2 py-0.5 font-medium text-amber-700 dark:text-amber-300">
+            <span className="font-medium text-amber-700 dark:text-amber-300">
               저장되지 않은 변경
             </span>
           )}
@@ -160,7 +160,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
       <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="flex flex-wrap items-center gap-1.5">
           {onToggleFocus && <button type="button" onClick={onToggleFocus} aria-label={focusMode ? '집중 모드 끄기' : '집중 모드 켜기'} aria-pressed={focusMode}
-            title={focusMode ? '집중 모드 끄기' : '집중 모드 켜기'} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-[color:var(--border)] px-2 text-xs sm:min-h-9 sm:min-w-0">
+            title={focusMode ? '집중 모드 끄기' : '집중 모드 켜기'} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-[var(--surface-muted)] sm:min-h-9 sm:min-w-0">
             {focusMode ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span className="hidden sm:inline">{focusMode ? '집중 해제' : '집중'}</span>
           </button>}
           {onTogglePostList && (
@@ -171,7 +171,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
               aria-controls="admin-post-list-panel"
               aria-expanded={Boolean(postListOpen)}
               title={postListOpen ? '글 목록 접기' : '글 목록 열기'}
-              className="inline-flex min-h-11 items-center gap-1.5 border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] sm:min-h-9"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] sm:min-h-9"
             >
               <List size={15} />
               목록
@@ -184,7 +184,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
               disabled={saving || !activeId}
               aria-label="새 글 작성"
               title={activeId ? '새 글 작성' : '새 글을 작성 중입니다'}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9 sm:min-w-0"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9 sm:min-w-0"
             >
               <Plus size={15} />
               <span className="hidden min-[360px]:inline">새 글</span>
@@ -198,7 +198,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
             aria-controls="post-inspector-panel"
             aria-label={inspectorOpen ? '글 설정 닫기' : '글 설정 열기'}
             title={inspectorOpen ? '글 설정 닫기' : '글 설정 열기'}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-50 sm:min-h-9 sm:min-w-0"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-h-9 sm:min-w-0"
           >
             <SlidersHorizontal size={15} />
             <span className="hidden sm:inline">글 설정</span>
@@ -209,7 +209,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
             onClick={onTogglePreview}
             aria-label={previewMode ? '편집' : '미리보기'}
             title={previewMode ? '편집' : '미리보기'}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] sm:min-h-9 sm:min-w-0"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] sm:min-h-9 sm:min-w-0"
           >
             {previewMode ? <EyeOff size={14} /> : <Eye size={14} />}
             <span className="hidden sm:inline">{previewMode ? '편집' : '미리보기'}</span>
@@ -223,7 +223,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
               disabled={saving}
               aria-label="글 삭제"
               title="휴지통으로 이동"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-red-200 dark:border-red-400/30 bg-[var(--surface)] px-2.5 text-xs text-red-500 dark:text-red-300 transition hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-400/10 sm:min-h-9 sm:min-w-0"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-red-500 dark:text-red-300 transition-colors hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-400/10 sm:min-h-9 sm:min-w-0"
             >
               <Trash2 size={14} />
               <span className="hidden sm:inline">삭제</span>
@@ -234,7 +234,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
             onClick={onSave}
             disabled={saving || hasRestorableDraft}
             title={saveLabel}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-50 sm:min-h-9 sm:flex-none"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-h-9 sm:flex-none"
           >
             <Save size={14} />
             {saving ? '저장 중' : saveLabel}
@@ -245,7 +245,7 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
             onClick={onPublish}
             disabled={saving || hasRestorableDraft}
             title="발행 설정"
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-[var(--text)] px-3 text-xs font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50 sm:min-h-9 sm:flex-none"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-[var(--text)] px-3 text-xs font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50 sm:min-h-9 sm:flex-none"
           >
             <Send size={14} />
             발행 설정

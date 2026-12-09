@@ -25,7 +25,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
     ].filter(link => Boolean(link.href));
 
     return (
-        <header className="border-b border-[color:var(--border)]">
+        <header>
             <PublicNavigation profile={profile} />
 
             <div className="mx-auto max-w-6xl px-4 py-9 sm:py-12">
@@ -38,7 +38,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
                             {profile.description}
                         </p>
 
-                        <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-[color:var(--border)] pt-5">
+                        <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">
                             <dl className="flex items-center" aria-label="블로그 현황">
                                 <div className="flex items-baseline gap-2 pr-5">
                                     <dt className="text-xs text-[var(--text-muted)]">글</dt>
@@ -67,7 +67,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
                     </section>
 
                     <aside
-                        className="border-t border-[color:var(--border)] pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0"
+                        className="lg:pl-8"
                         aria-label="작성자 정보"
                     >
                         <div className="flex items-center gap-3.5">
@@ -98,19 +98,19 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
 
                         {profile.display.showNow && profile.now && (
                             <div className="mt-5">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                                <p className="text-[11px] text-[var(--text-muted)]">
                                     현재
                                 </p>
-                                <p className="mt-1.5 text-xs leading-5 text-[var(--text)]">{profile.now}</p>
+                                <p className="mt-1 text-xs leading-5 text-[var(--text)]">{profile.now}</p>
                             </div>
                         )}
 
                         {profile.display.showStack && profile.stack.length > 0 && (
                             <div className="mt-5">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                                <p className="text-[11px] text-[var(--text-muted)]">
                                     주력 스택
                                 </p>
-                                <p className="mt-1.5 text-xs leading-5 text-[var(--text)]">
+                                <p className="mt-1 text-xs leading-5 text-[var(--text)]">
                                     {profile.stack.join(' · ')}
                                 </p>
                             </div>
@@ -118,7 +118,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
 
                         {profile.display.showSocialLinks && socialLinks.length > 0 && (
                             <nav
-                                className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-[color:var(--border)] pt-4"
+                                className="mt-4 flex flex-wrap gap-x-4 gap-y-1"
                                 aria-label="소셜 링크"
                             >
                                 {socialLinks.map(({ label, href }) => (
@@ -127,7 +127,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
                                         href={href}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex min-h-8 items-center text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] transition-colors hover:text-[var(--accent-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                                        className="inline-flex min-h-8 items-center text-xs text-[var(--text-muted)] underline-offset-4 transition-colors hover:text-[var(--text)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                                     >
                                         {label}
                                     </a>

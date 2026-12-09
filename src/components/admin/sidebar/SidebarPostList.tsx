@@ -34,7 +34,7 @@ export default function SidebarPostList({
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-0.5">
       {posts.map(post => (
         <SidebarPostListItem
           key={post.id}
@@ -45,7 +45,7 @@ export default function SidebarPostList({
       ))}
 
       {posts.length === 0 && (
-        <div className="rounded-lg border border-dashed border-[color:var(--border)] px-4 py-10 text-center text-sm text-[var(--text-muted)]">
+        <div className="px-4 py-10 text-center text-sm text-[var(--text-muted)]">
           표시할 글이 없습니다.
         </div>
       )}

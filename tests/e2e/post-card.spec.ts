@@ -62,10 +62,12 @@ test('게시글 카드는 저장된 조회수를 오른쪽 하단에 표시한�
         bottomGap: Math.round(cardRect.bottom - counterRect.bottom)
       };
     });
-    expect(desktopPosition.rightGap).toBeGreaterThanOrEqual(10);
-    expect(desktopPosition.rightGap).toBeLessThanOrEqual(20);
+    // List rows have no side padding: the count sits flush with the row's right edge,
+    // above the rule that closes the row.
+    expect(desktopPosition.rightGap).toBeGreaterThanOrEqual(0);
+    expect(desktopPosition.rightGap).toBeLessThanOrEqual(2);
     expect(desktopPosition.bottomGap).toBeGreaterThanOrEqual(10);
-    expect(desktopPosition.bottomGap).toBeLessThanOrEqual(20);
+    expect(desktopPosition.bottomGap).toBeLessThanOrEqual(24);
 
     await page.setViewportSize({ width: 320, height: 720 });
     await expect(viewCount).toBeVisible();

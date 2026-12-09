@@ -29,10 +29,10 @@ export const SectionCard = ({
   children
 }: SectionCardProps) => (
   <section
-    className={`rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-4 ${className}`}
+    className={`border-t border-[color:var(--border)] pt-5 ${className}`}
   >
     <div className="mb-3 space-y-1.5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
+      <p className="text-[11px] font-semibold text-[var(--text-muted)]">
         {eyebrow}
       </p>
       <div>
@@ -79,19 +79,19 @@ export const TagListInput = ({
   };
 
   return (
-    <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {values.map(tag => (
           <span
             key={tag}
-            className="inline-flex items-center gap-1 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)]"
+            className="inline-flex items-center gap-1 rounded bg-[var(--surface)] px-2 py-1 text-xs font-medium text-[var(--text)]"
           >
             {tag}
             <button
               type="button"
               aria-label={`${tag} 삭제`}
               onClick={() => onChange(values.filter(value => value !== tag))}
-              className="rounded-md p-0.5 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-red-500 dark:hover:text-red-300"
+              className="rounded-md p-0.5 text-[var(--text-muted)] transition hover:text-red-500 dark:hover:text-red-300"
             >
               <X size={12} />
             </button>
@@ -111,7 +111,7 @@ export const TagListInput = ({
 };
 
 export const Field = ({ label, hint, className = '', children }: FieldProps) => (
-  <label className={`block text-xs uppercase tracking-[0.18em] text-[var(--text-muted)] ${className}`}>
+  <label className={`block text-xs text-[var(--text-muted)] ${className}`}>
     <span>{label}</span>
     {hint && <span className="mt-1 block text-[11px] normal-case tracking-normal">{hint}</span>}
     {children}

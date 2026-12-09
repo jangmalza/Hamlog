@@ -108,7 +108,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-4 text-[var(--text)]">
-        <div className="w-full max-w-sm rounded-xl border border-[color:var(--border)] bg-[var(--surface)] p-6">
+        <div className="w-full max-w-sm">
           <LoadingSpinner message="관리자 인증 확인 중..." />
         </div>
       </div>
@@ -120,7 +120,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
   if (authMode !== 'password') {
     return (
       <div className="flex min-h-screen items-center justify-center px-4 text-[var(--text)]">
-        <section className="w-full max-w-sm rounded-xl border border-[color:var(--border)] bg-[var(--surface)] p-6">
+        <section className="w-full max-w-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-display text-xl font-semibold">{authMode ? 'Cloudflare Access 인증' : '인증 설정 확인'}</h1>
             <ThemeSelect />
@@ -138,9 +138,9 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4 text-[var(--text)]">
-      <div className="w-full max-w-sm rounded-xl border border-[color:var(--border)] bg-[var(--surface)] p-6">
+      <div className="w-full max-w-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs uppercase tracking-[0.3em] text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--text-muted)]">
             관리자 접근
           </p>
           <ThemeSelect />
@@ -150,7 +150,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
           서버에 설정된 관리자 비밀번호를 입력해주세요.
         </p>
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <label className="block text-xs uppercase tracking-[0.2em] text-[var(--text-muted)]">
+          <label className="block text-xs text-[var(--text-muted)]">
             비밀번호
             <input
               type="password"
@@ -172,7 +172,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--on-accent)]"
+            className="w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--on-accent)]"
           >
             {isSubmitting ? '로그인 중...' : '로그인'}
           </button>
@@ -180,7 +180,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
         <div className="mt-4 text-center">
           <a
             href="/"
-            className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)] hover:text-[var(--accent-strong)]"
+            className="text-xs text-[var(--text-muted)] hover:text-[var(--accent-strong)]"
           >
             홈으로 돌아가기
           </a>

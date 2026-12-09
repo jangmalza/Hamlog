@@ -259,7 +259,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({
         >
           <div className="space-y-4">
             <div className="space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+              <p className="text-[11px] font-semibold text-[var(--text-muted)]">
                 {mode === 'filter' ? '카테고리 필터' : '카테고리 선택'}
               </p>
               <p className="text-xs text-[var(--text-muted)]">{selectedLabel}</p>
@@ -315,7 +315,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({
 
             {!query.trim() && quickPickNodes.length > 0 && (
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                <p className="text-[11px] font-semibold text-[var(--text-muted)]">
                   자주 쓰는 카테고리
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -339,7 +339,7 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({
 
             {!query.trim() && visibleRecentCategories.length > 0 && (
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--text-muted)]">
                   <History size={12} />
                   최근 선택
                 </div>

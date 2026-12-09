@@ -7,7 +7,7 @@ export default function SidebarListHeader({
 }: SidebarListHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+      <p className="text-[11px] font-semibold text-[var(--text-muted)]">
         글 목록 · {page}/{Math.max(totalPages, 1)}
       </p>
       <button

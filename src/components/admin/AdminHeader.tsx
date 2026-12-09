@@ -61,7 +61,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
           <button
             onClick={onLogout}
             disabled={isLoggingOut}
-            className="inline-flex items-center gap-2 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-md px-2.5 py-2 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <LogOut size={16} />
             {isLoggingOut ? '로그아웃 중...' : '로그아웃'}
@@ -73,7 +73,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                 event.preventDefault();
               }
             }}
-            className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--accent)]"
+            className="text-xs font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text)]"
           >
             사이트로 돌아가기
           </Link>

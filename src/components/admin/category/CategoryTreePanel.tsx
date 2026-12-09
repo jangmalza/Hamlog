@@ -175,7 +175,7 @@ const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-2">
+      <div>
         <div className="relative">
           <Search
             size={16}
@@ -193,7 +193,7 @@ const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({
       <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-3">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+            <p className="text-xs font-semibold text-[var(--text-muted)]">
               카테고리 트리
             </p>
           </div>
@@ -217,10 +217,10 @@ const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({
                   key={node.id}
                   type="button"
                   onClick={() => onSelectCategory(node.id)}
-                  className={`flex w-full items-start justify-between gap-4 rounded-lg border px-4 py-3 text-left transition ${
+                  className={`flex w-full items-start justify-between gap-4 rounded-md px-2.5 py-2 text-left transition-colors ${
                     activeCategoryId === node.id
-                      ? 'border-[color:var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                      : 'border-[color:var(--border)] bg-[var(--surface-muted)] hover:border-[color:var(--accent)] hover:bg-[var(--surface)]'
+                      ? 'bg-[var(--surface-muted)]'
+                      : 'hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <div className="min-w-0">
@@ -229,13 +229,13 @@ const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({
                       깊이 {depth + 1} · {getCategoryPathLabel(node, categoryTree.nodesById)}
                     </p>
                   </div>
-                  <div className="shrink-0 rounded-lg bg-[var(--surface)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                  <div className="shrink-0 py-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
                     {node.count}개
                   </div>
                 </button>
               ))
             ) : (
-              <div className="rounded-lg border border-dashed border-[color:var(--border)] px-4 py-10 text-center text-sm text-[var(--text-muted)]">
+              <div className="px-4 py-10 text-center text-sm text-[var(--text-muted)]">
                 검색된 카테고리가 없습니다.
               </div>
             )}
@@ -304,7 +304,7 @@ const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({
           <button
             type="button"
             onClick={() => setIsAddingRoot(true)}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[color:var(--border)] px-4 py-2 text-sm text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)]"
+            className="mt-2 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--accent-strong)]"
           >
             <FolderPlus size={16} />
             새 최상위 카테고리 추가

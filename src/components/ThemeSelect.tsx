@@ -16,7 +16,7 @@ export default function ThemeSelect() {
     <div
       role="radiogroup"
       aria-label="화면 테마"
-      className="inline-flex shrink-0 rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-0.5"
+      className="inline-flex shrink-0"
     >
       {options.map(({ value, label, Icon }) => (
         <label key={value} className="relative inline-flex cursor-pointer" title={label}>
@@ -31,7 +31,7 @@ export default function ThemeSelect() {
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none inline-flex min-h-11 w-11 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors peer-hover:text-[var(--accent-strong)] peer-checked:bg-[var(--accent-soft)] peer-checked:text-[var(--accent-strong)] peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[var(--accent)] sm:min-h-9 sm:w-9"
+            className="pointer-events-none inline-flex min-h-11 w-11 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors peer-hover:text-[var(--text)] peer-checked:bg-[var(--surface-muted)] peer-checked:text-[var(--text)] peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[var(--accent)] sm:min-h-9 sm:w-9"
           >
             <Icon size={16} />
           </span>

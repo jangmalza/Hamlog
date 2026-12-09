@@ -44,11 +44,11 @@ interface PostInspectorProps {
 }
 
 const StatCard = ({ label, value }: { label: string; value: ReactNode }) => (
-  <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-3">
-    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+  <div>
+    <p className="text-[11px] text-[var(--text-muted)]">
       {label}
     </p>
-    <p className="mt-2 text-lg font-semibold text-[var(--text)]">{value}</p>
+    <p className="mt-0.5 text-base font-semibold tabular-nums text-[var(--text)]">{value}</p>
   </div>
 );
 
@@ -181,7 +181,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
   const renderUploadCleanupRow = (file: UploadFileInfo) => (
     <label
       key={file.filename}
-      className="flex items-center gap-3 rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-2"
+      className="flex items-center gap-3 rounded-md p-1.5 transition-colors hover:bg-[var(--surface-muted)]"
     >
       <input
         type="checkbox"
@@ -209,7 +209,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
   return (
     <aside className={embedded
       ? 'space-y-4'
-      : 'min-w-0 space-y-4 self-start lg:sticky lg:top-[calc(var(--admin-header-offset)+var(--admin-post-command-offset)+0.75rem)] lg:max-h-[calc(100vh-var(--admin-header-offset)-var(--admin-post-command-offset)-1.5rem)] lg:overflow-y-auto lg:pr-1'}>
+      : 'min-w-0 space-y-4 self-start lg:pt-3 lg:sticky lg:top-[calc(var(--admin-header-offset)+var(--admin-post-command-offset)+0.75rem)] lg:max-h-[calc(100vh-var(--admin-header-offset)-var(--admin-post-command-offset)-1.5rem)] lg:overflow-y-auto lg:pr-1'}>
       <PostInspectorSection
         title="발행과 메타"
         description="카테고리, 일정, 대표 이미지, 요약을 이 패널에서 관리합니다."
@@ -222,7 +222,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
             <StatCard label="대표 이미지" value={draft.cover ? '설정됨' : '없음'} />
           </div>
           {draft.cover && (
-            <div className="overflow-hidden rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)]">
+            <div className="overflow-hidden rounded-lg bg-[var(--surface-muted)]">
               <img
                 src={draft.cover}
                 alt="대표 이미지 미리보기"
@@ -303,7 +303,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
       >
         <div className="space-y-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            <label className="text-[10px] font-semibold text-[var(--text-muted)]">
               SEO 제목
             </label>
             <input
@@ -326,7 +326,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
             </p>
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            <label className="text-[10px] font-semibold text-[var(--text-muted)]">
               설명
             </label>
             <textarea
@@ -352,7 +352,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
             </p>
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            <label className="text-[10px] font-semibold text-[var(--text-muted)]">
               OG 이미지
             </label>
             <input
@@ -363,7 +363,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            <label className="text-[10px] font-semibold text-[var(--text-muted)]">
               Canonical URL
             </label>
             <input
@@ -374,7 +374,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            <label className="text-[10px] font-semibold text-[var(--text-muted)]">
               키워드 (선택)
             </label>
             <input
@@ -404,7 +404,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
           {draft.tags.map(tag => (
             <span
               key={tag}
-              className="flex items-center gap-1 rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-[11px] text-[var(--text-muted)]"
+              className="flex items-center gap-1 rounded bg-[var(--surface-muted)] px-2 py-1 text-[11px] text-[var(--text-muted)]"
             >
               #{tag}
               <button
@@ -433,7 +433,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
         description="전체 저장 이력을 조회하고 현재 편집본과 비교한 뒤 복구합니다."
         action={
           activeId ? (
-            <span className="rounded-lg bg-[var(--surface-muted)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+            <span className="text-[11px] tabular-nums text-[var(--text-muted)]">
               {revisions.length}개
             </span>
           ) : undefined
@@ -467,7 +467,7 @@ const PostInspector: React.FC<PostInspectorProps> = ({
           <TableOfContents
             tocItems={tocItems}
             onLinkClick={onTocLinkClick}
-            className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-4"
+            className=""
           />
         </PostInspectorSection>
       )}

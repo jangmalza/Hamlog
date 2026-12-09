@@ -17,8 +17,8 @@ const ProfilePreviewPanel = ({
 }: ProfilePreviewPanelProps) => (
   <aside className="space-y-6 xl:sticky xl:top-24 xl:self-start">
     <div className="overflow-hidden rounded-xl border border-[color:var(--border)] bg-[var(--surface)]">
-      <div className="border-b border-[color:var(--border)] bg-[radial-gradient(circle_at_top_left,var(--accent-soft),transparent_48%),linear-gradient(180deg,var(--surface-muted),var(--surface))] px-6 py-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
+      <div className="border-b border-[color:var(--border)] px-6 py-6">
+        <p className="text-[11px] font-semibold text-[var(--text-muted)]">
           라이브 미리보기
         </p>
         <div className="mt-4 flex items-start gap-4">
@@ -26,7 +26,7 @@ const ProfilePreviewPanel = ({
             <img
               src={profileDraft.profileImage}
               alt={`${profileDraft.name || profileDraft.title} 프로필 이미지`}
-              className="h-20 w-20 rounded-lg border border-white/40 object-cover"
+              className="h-20 w-20 rounded-lg object-cover"
             />
           ) : (
             <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-dashed border-[color:var(--border)] bg-[var(--surface)] font-display text-lg font-semibold text-[var(--text-muted)]">
@@ -35,7 +35,7 @@ const ProfilePreviewPanel = ({
           )}
 
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            <p className="text-[11px] text-[var(--text-muted)]">
               {profileDraft.title || '블로그 제목'}
             </p>
             <h2 className="mt-2 font-display text-2xl font-semibold leading-tight text-[var(--text)]">
@@ -47,15 +47,15 @@ const ProfilePreviewPanel = ({
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-5 flex flex-wrap gap-x-4 gap-y-1">
           {profileDraft.display.showLocation && profileDraft.location && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[var(--surface)]/80 px-3 py-1 text-[11px] text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
               <MapPin size={12} />
               {profileDraft.location}
             </span>
           )}
           {profileDraft.display.showEmail && profileDraft.email && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[var(--surface)]/80 px-3 py-1 text-[11px] text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
               <Mail size={12} />
               {profileDraft.email}
             </span>
@@ -65,7 +65,7 @@ const ProfilePreviewPanel = ({
 
       <div className="space-y-6 px-6 py-6">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
+          <p className="text-[11px] font-semibold text-[var(--text-muted)]">
             카피
           </p>
           <p className="mt-2 font-display text-xl font-semibold leading-snug text-[var(--text)]">
@@ -77,7 +77,7 @@ const ProfilePreviewPanel = ({
         </div>
 
         <div>
-          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)]">
             <span>완성도</span>
             <span>{profileStats.completionRate}%</span>
           </div>
@@ -87,59 +87,59 @@ const ProfilePreviewPanel = ({
               style={{ width: `${profileStats.completionRate}%` }}
             />
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-3">
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            <div>
               <p className="font-display text-lg font-semibold text-[var(--text)]">
                 {profileStats.completedBaseFields}/{profileStats.totalBaseFields}
               </p>
-              <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
                 기본 정보
               </p>
             </div>
-            <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-3">
+            <div>
               <p className="font-display text-lg font-semibold text-[var(--text)]">
                 {profileDraft.stack.length}
               </p>
-              <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
                 스택
               </p>
             </div>
-            <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-3">
+            <div>
               <p className="font-display text-lg font-semibold text-[var(--text)]">
                 {profileStats.socialCount}
               </p>
-              <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
                 소셜
               </p>
             </div>
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-1">
           {profileDraft.display.showNow && (
-            <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-4">
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            <div>
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--text-muted)]">
                 <Sparkles size={14} />
                 지금
               </div>
-              <p className="mt-3 text-sm leading-6 text-[var(--text)]">
+              <p className="mt-2 text-sm leading-6 text-[var(--text)]">
                 {profileDraft.now || '현재 집중하고 있는 일이나 관심사를 적어 보세요.'}
               </p>
             </div>
           )}
-          <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] p-4">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+          <div>
+            <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--text-muted)]">
               <ImagePlus size={14} />
               자산
             </div>
-            <p className="mt-3 text-sm text-[var(--text)]">
+            <p className="mt-2 text-sm text-[var(--text)]">
               프로필/파비콘 {profileStats.assetCount}/2 설정됨
             </p>
           </div>
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
+          <p className="text-[11px] font-semibold text-[var(--text-muted)]">
             연결된 채널
           </p>
           {profileDraft.display.showSocialLinks && socialPreviewItems.length ? (
@@ -149,7 +149,7 @@ const ProfilePreviewPanel = ({
                 return (
                   <span
                     key={item.key}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-[11px] text-[var(--text-muted)]"
+                    className="inline-flex items-center gap-1.5 rounded bg-[var(--surface-muted)] px-2 py-1 text-[11px] text-[var(--text-muted)]"
                   >
                     <Icon size={12} />
                     {item.label}
@@ -167,7 +167,7 @@ const ProfilePreviewPanel = ({
         </div>
 
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--text-muted)]">
+          <p className="text-[11px] font-semibold text-[var(--text-muted)]">
             주력 스택
           </p>
           {profileDraft.display.showStack && profileDraft.stack.length ? (
@@ -175,7 +175,7 @@ const ProfilePreviewPanel = ({
               {profileDraft.stack.map(item => (
                 <span
                   key={item}
-                  className="rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-1 text-[11px] text-[var(--text-muted)]"
+                  className="rounded bg-[var(--surface-muted)] px-2 py-1 text-[11px] text-[var(--text-muted)]"
                 >
                   {item}
                 </span>

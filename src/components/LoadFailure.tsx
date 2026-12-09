@@ -19,7 +19,7 @@ const LoadFailure = ({ title = '화면을 불러오지 못했습니다', layout 
         <button
           type="button"
           onClick={reload}
-          className="min-h-11 rounded-lg border border-[color:var(--border)] px-4 font-semibold"
+          className="min-h-11 rounded border border-[color:var(--border-strong)] px-4 font-semibold"
         >
           새로고침
         </button>
@@ -46,14 +46,14 @@ const LoadFailure = ({ title = '화면을 불러오지 못했습니다', layout 
       <div
         role="alert"
         data-testid="load-failure"
-        className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--text)]"
+        className="py-4 text-sm text-[var(--text)]"
       >
         <p className="font-semibold">{title}</p>
         <p className="mt-1 text-[var(--text-muted)]">{CAUSE} 새로고침해도 계속되면 잠시 후 다시 시도해 주세요.</p>
         <button
           type="button"
           onClick={reload}
-          className="mt-3 min-h-11 rounded-lg border border-[color:var(--border)] px-4 font-semibold"
+          className="mt-3 min-h-11 rounded border border-[color:var(--border-strong)] px-4 font-semibold"
         >
           새로고침
         </button>
@@ -68,7 +68,7 @@ const LoadFailure = ({ title = '화면을 불러오지 못했습니다', layout 
     >
       <section
         role="alert"
-        className="w-full max-w-md rounded-3xl border border-[color:var(--border)] bg-[var(--surface)] p-8 text-center"
+        className="w-full max-w-md p-8 text-center"
       >
         <h1 className="font-display text-2xl font-semibold">{title}</h1>
         <p className="mt-3 text-sm leading-7 text-[var(--text-muted)]">
@@ -77,7 +77,7 @@ const LoadFailure = ({ title = '화면을 불러오지 못했습니다', layout 
         <button
           type="button"
           onClick={reload}
-          className="mt-6 min-h-11 rounded-full bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--on-accent)]"
+          className="mt-6 min-h-11 rounded border border-[color:var(--border-strong)] px-6 text-sm font-semibold text-[var(--text)]"
         >
           새로고침
         </button>

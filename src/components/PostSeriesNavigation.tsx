@@ -30,9 +30,9 @@ export default function PostSeriesNavigation({ post, posts }: Props) {
     const requestedReturnTo = location.state?.returnTo;
     const returnTo = typeof requestedReturnTo === 'string' && /^\/(?:[?#]|$)/.test(requestedReturnTo)
         ? requestedReturnTo : seriesUrl;
-    const linkClass = 'block min-h-11 min-w-0 break-words rounded-lg border border-[color:var(--border)] px-3 py-3 text-sm transition-colors hover:bg-[var(--surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]';
+    const linkClass = 'block min-h-11 min-w-0 break-words rounded py-2 text-sm transition-colors hover:text-[var(--accent-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]';
 
-    return <nav aria-label="시리즈 탐색" className="my-8 min-w-0 space-y-4 rounded-xl border border-[color:var(--border)] bg-[var(--surface)] p-4 text-[var(--text)] sm:p-5">
+    return <nav aria-label="시리즈 탐색" className="my-8 min-w-0 space-y-4 border-y border-[color:var(--border)] py-6 text-[var(--text)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
             <h2 className="min-w-0 break-words text-lg font-semibold">{series}</h2>
             <span className="text-xs text-[var(--text-muted)]">발행일 순 · {currentIndex + 1}/{members.length}편</span>

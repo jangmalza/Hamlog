@@ -21,7 +21,7 @@ const PostInspectorSection: React.FC<PostInspectorSectionProps> = ({
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <section className="rounded-xl border border-[color:var(--border)] bg-[var(--surface)] p-4">
+    <section className="border-b border-[color:var(--border)] pb-4 last:border-b-0">
       {collapsible ? (
         <button
           type="button"

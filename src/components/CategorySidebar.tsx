@@ -62,9 +62,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     <button
                         type="button"
                         onClick={() => onSelectCategory(isActive ? null : node.name)}
-                        className={`angular-control flex flex-1 items-center justify-between rounded-md border px-2.5 py-1.5 text-xs transition ${isActive
-                            ? 'border-[color:var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                            : 'border-[color:var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[color:var(--accent)] hover:text-[var(--text)]'
+                        className={`flex flex-1 items-center justify-between rounded px-2 py-1.5 text-[13px] transition-colors ${isActive
+                            ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                             }`}
                     >
                         <span className="flex min-w-0 items-center gap-2">
@@ -75,11 +75,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                                 </span>
                             )}
                         </span>
-                        <span className="text-xs">{node.count}</span>
+                        <span className="text-xs font-normal tabular-nums text-[var(--text-muted)]">{node.count}</span>
                     </button>
                 </div>
                 {hasChildren && isExpanded && (
-                    <ul className="mt-1.5 space-y-1.5">
+                    <ul className="mt-0.5 space-y-0.5">
                         {node.children.map(child => renderCategoryNode(child, depth + 1))}
                     </ul>
                 )}
@@ -89,22 +89,22 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
     return (
         <aside className="space-y-3">
-            <div className="border border-[color:var(--border)] bg-[var(--surface)] p-3.5 lg:sticky lg:top-6">
-                <div className="flex items-center justify-between">
-                    <p className="text-[11px] uppercase tracking-[0.24em] text-[var(--text-muted)]">
+            <div className="lg:sticky lg:top-6">
+                <div className="flex items-center justify-between px-2">
+                    <p className="text-xs text-[var(--text-muted)]">
                         카테고리
                     </p>
                     <span className="text-xs text-[var(--text-muted)]">
                         {categoryTree.allNames.length}개
                     </span>
                 </div>
-                <div className="mt-3 space-y-2">
+                <div className="mt-2 space-y-0.5">
                     <button
                         type="button"
                         onClick={() => onSelectCategory(null)}
-                        className={`angular-control flex w-full items-center justify-between rounded-md border px-3 py-1.5 text-xs transition ${selectedCategory === null
-                            ? 'border-[color:var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                            : 'border-[color:var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[color:var(--accent)] hover:text-[var(--text)]'
+                        className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-[13px] transition-colors ${selectedCategory === null
+                            ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                             }`}
                     >
                         <span className="flex items-center gap-2">
@@ -115,14 +115,14 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                                 </span>
                             )}
                         </span>
-                        <span className="text-xs">{categoryTree.totalCount}</span>
+                        <span className="text-xs font-normal tabular-nums text-[var(--text-muted)]">{categoryTree.totalCount}</span>
                     </button>
                     {categoryTree.roots.length > 0 ? (
-                        <ul className="space-y-1.5">
+                        <ul className="space-y-0.5">
                             {categoryTree.roots.map(node => renderCategoryNode(node, 0))}
                         </ul>
                     ) : (
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="px-2 text-xs text-[var(--text-muted)]">
                             등록된 카테고리가 없습니다.
                         </p>
                     )}

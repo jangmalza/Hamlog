@@ -128,7 +128,7 @@ export default function CommentModerationSection() {
         <p className="text-sm text-[var(--text-muted)]">{result ? `총 ${result.total}개` : '댓글 목록'}</p>
       </div>
 
-      {error && <div className="space-y-2 rounded-lg border border-red-300 p-3">
+      {error && <div className="space-y-2">
         <p role="alert" className="break-words text-sm text-red-600 dark:text-red-300">{error}</p>
         <button type="button" onClick={() => void refresh()} disabled={loading || busy} className={buttonClass}>댓글 목록 다시 시도</button>
       </div>}
@@ -136,14 +136,14 @@ export default function CommentModerationSection() {
       {loading && <p role="status" className="text-sm text-[var(--text-muted)]">댓글 목록을 불러오는 중입니다.</p>}
       {!loading && !error && result?.comments.length === 0 && <p className="py-6 text-sm text-[var(--text-muted)]">선택한 조건에 맞는 댓글이 없습니다.</p>}
 
-      <ul aria-label="관리할 댓글" aria-busy={loading || busy} className="space-y-4">
-        {result?.comments.map(comment => <li key={comment.id} data-testid={`moderation-comment-${comment.id}`} className="min-w-0 space-y-3 rounded-lg border border-[color:var(--border)] p-4">
+      <ul aria-label="관리할 댓글" aria-busy={loading || busy} className="divide-y divide-[color:var(--border)] border-t border-[color:var(--border)]">
+        {result?.comments.map(comment => <li key={comment.id} data-testid={`moderation-comment-${comment.id}`} className="min-w-0 space-y-3 py-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 space-y-1">
               <h3 className="break-words text-sm font-semibold [overflow-wrap:anywhere]">{comment.post.title || '제목 없는 글'}</h3>
               <p className="text-xs text-[var(--text-muted)]">{postStatusLabels[comment.post.status]} · {comment.post.publicVisible ? '원문 공개' : '원문 비공개'}</p>
             </div>
-            <span className="rounded-md bg-[var(--surface-muted)] px-2 py-1 text-xs font-semibold">{comment.moderation.hidden ? '숨김' : '숨기지 않음'}</span>
+            <span className="shrink-0 text-xs font-semibold text-[var(--text-muted)]">{comment.moderation.hidden ? '숨김' : '숨기지 않음'}</span>
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
             <span className="break-words font-semibold [overflow-wrap:anywhere]">{comment.author}</span>

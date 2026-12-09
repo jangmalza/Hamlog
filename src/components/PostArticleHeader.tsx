@@ -12,7 +12,7 @@ const tagClassName = 'inline-flex min-h-11 max-w-full items-center break-words';
 
 export default function PostArticleHeader({ post, readOnly = false, children }: PostArticleHeaderProps) {
   return (
-    <header className="angular-panel rounded-2xl border border-[color:var(--border)] bg-[var(--surface)] p-5 sm:p-6 lg:p-7">
+    <header className="border-b border-[color:var(--border)] pb-7">
       {children}
 
       <h1 className={`${children ? 'mt-4 ' : ''}break-keep font-display text-[1.02rem] font-semibold leading-[1.45] tracking-[-0.025em] text-[var(--text)] sm:text-[1.35rem] lg:text-[1.75rem]`}>

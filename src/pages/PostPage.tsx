@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, Calendar, ChevronLeft } from 'lucide-react';
+import { BookOpen, ChevronLeft } from 'lucide-react';
 import ErrorBoundary from '../components/ErrorBoundary';
 import LoadingSpinner from '../components/LoadingSpinner';
 import PostArticleHeader from '../components/PostArticleHeader';
@@ -274,7 +274,7 @@ const PostPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void loadPost()}
-              className="mt-4 rounded-lg border border-[color:var(--border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--text)]"
+              className="mt-4 min-h-11 rounded border border-[color:var(--border)] px-4 text-xs text-[var(--text)]"
             >
               다시 시도
             </button>
@@ -291,7 +291,7 @@ const PostPage: React.FC = () => {
         <div className="public-site min-h-screen text-[var(--text)]">
           <SiteHeader profile={profile} eyebrow="Not Found" contextTitle="해당 글을 찾을 수 없습니다" />
           <div className="mx-auto max-w-3xl px-4 py-20">
-            <p className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--text-muted)]">
               찾을 수 없음
             </p>
             <h1 className="mt-4 font-display text-3xl font-semibold">
@@ -302,7 +302,7 @@ const PostPage: React.FC = () => {
             </p>
             <Link
               to="/"
-              className="mt-6 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-strong)]"
+              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[var(--accent-strong)]"
             >
               목록으로 돌아가기
               <span aria-hidden="true">&rarr;</span>
@@ -330,7 +330,7 @@ const PostPage: React.FC = () => {
         />
 
         <div className="mx-auto max-w-6xl px-4 py-10 xl:py-12 2xl:max-w-[1480px]">
-          <div className="grid gap-6 xl:gap-8 2xl:grid-cols-[200px_minmax(0,960px)_220px]">
+          <div className="grid gap-6 xl:gap-8 2xl:grid-cols-[200px_minmax(0,880px)_220px] 2xl:justify-center">
             <aside className="hidden 2xl:block relative">
               <div className="sticky top-8 space-y-8">
                 <CategorySidebar
@@ -347,7 +347,7 @@ const PostPage: React.FC = () => {
               </div>
             </aside>
 
-            <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[960px] space-y-8 outline-none 2xl:mx-0 2xl:max-w-none">
+            <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[880px] space-y-8 outline-none 2xl:mx-0 2xl:max-w-none">
               <Link
                 to={returnTo}
                 className="group inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--accent)]"
@@ -362,14 +362,11 @@ const PostPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate(`/?${new URLSearchParams({ category: post.category ?? DEFAULT_CATEGORY })}`)}
-                      className="inline-flex items-center rounded-full border border-[color:var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)]"
+                      className="inline-flex min-h-8 items-center font-semibold text-[var(--accent-strong)] underline-offset-4 hover:underline"
                     >
                       {post.category ?? '미분류'}
                     </button>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Calendar className="h-4 w-4" />
-                      {formatDate(post.publishedAt)}
-                    </span>
+                    <span className="tabular-nums">{formatDate(post.publishedAt)}</span>
                     {post.series && (
                       <>
                         <span className="opacity-30">|</span>
@@ -390,20 +387,16 @@ const PostPage: React.FC = () => {
                   contentSelector=".post-content"
                   collapsible
                   containerClassName="2xl:absolute 2xl:left-[calc(100%+2rem)] 2xl:top-0 2xl:!mt-0 2xl:h-full 2xl:w-[220px]"
-                  className="rounded-xl border border-[color:var(--border)] bg-[var(--surface)] px-4 py-2 2xl:sticky 2xl:top-8 2xl:p-4"
+                  className="border-b border-[color:var(--border)] pb-1 2xl:sticky 2xl:top-8 2xl:border-b-0 2xl:pb-0"
                 />
 
-                <div className="angular-panel rounded-2xl border border-[color:var(--border)] bg-[var(--surface)] p-5 sm:p-7 lg:p-8 xl:px-10">
-                  <div className="post-content prose prose-lg max-w-none w-full">
-                    <PostContent contentHtml={post.contentHtml} />
-                  </div>
+                <div className="post-content prose prose-lg max-w-none w-full">
+                  <PostContent contentHtml={post.contentHtml} />
                 </div>
 
                 <PostSeriesNavigation post={post} posts={visiblePosts} />
 
-                <div className="angular-panel rounded-2xl border border-[color:var(--border)] bg-[var(--surface)] p-5 sm:p-7 lg:p-8">
-                  <Comments postId={post.id} />
-                </div>
+                <Comments postId={post.id} />
               </article>
 
               {morePosts.length > 0 && (

@@ -82,7 +82,7 @@ const ProfileEditorSections = ({
           />
         </Field>
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">검색 키워드</p>
+          <p className="text-xs text-[var(--text-muted)]">검색 키워드</p>
           <p className="mb-1.5 mt-1 text-[11px] text-[var(--text-muted)]">홈 화면 keywords 메타 태그에 주력 스택과 함께 들어갑니다.</p>
           <TagListInput
             values={profileDraft.keywords ?? []}
@@ -162,13 +162,13 @@ const ProfileEditorSections = ({
       title="자기소개 요소 표시 설정"
       description="홈 헤더와 소개 영역에서 어떤 요소를 보여줄지 토글로 제어합니다."
     >
-      <div className="space-y-3">
+      <div className="divide-y divide-[color:var(--border)]">
         {DISPLAY_FIELDS.map(field => {
           const enabled = profileDraft.display[field.key];
           return (
             <div
               key={field.key}
-              className="flex items-center justify-between gap-4 rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-4 py-4"
+              className="flex items-center justify-between gap-4 py-3"
             >
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[var(--text)]">{field.label}</p>
@@ -225,7 +225,7 @@ const ProfileEditorSections = ({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-50"
+                className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3 text-xs font-semibold text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-50"
               >
                 {uploading ? '업로드 중' : '이미지 업로드'}
               </button>
@@ -260,7 +260,7 @@ const ProfileEditorSections = ({
                 type="button"
                 disabled={uploading}
                 onClick={() => faviconInputRef.current?.click()}
-                className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-50"
+                className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] px-4 py-3 text-xs font-semibold text-[var(--text)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)] disabled:opacity-50"
               >
                 {uploading ? '업로드 중' : '파비콘 업로드'}
               </button>

@@ -345,7 +345,7 @@ const AdminPage: React.FC = () => {
                   <section
                     data-testid="admin-post-load-state"
                     aria-busy={requestedPostLoading}
-                    className="rounded-xl border border-[color:var(--border)] bg-[var(--surface)] p-6"
+                    className="py-4"
                   >
                     {requestedPostLoading ? (
                       <LoadingSpinner message="선택한 글을 불러오는 중..." />

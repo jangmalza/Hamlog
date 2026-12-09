@@ -16,11 +16,11 @@ export const FeaturedSection = ({ posts }: FeaturedSectionProps) => {
                         인기글
                     </h2>
                 </div>
-                <span className="text-xs uppercase tracking-[0.2em] text-[var(--text-muted)]">
+                <span className="text-xs tabular-nums text-[var(--text-muted)]">
                     {posts.length}편
                 </span>
             </div>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
                 {posts.map((post, index) => (
                     <PostCard key={post.id} post={post} variant="featured" index={index} />
                 ))}

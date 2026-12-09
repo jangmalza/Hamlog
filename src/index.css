@@ -139,7 +139,6 @@ body::before {
 
 .prerender-hero {
   padding-block: clamp(2.25rem, 6vw, 4rem);
-  border-bottom: 1px solid var(--border);
 }
 
 .prerender-hero h1 {
@@ -163,8 +162,6 @@ body::before {
 .prerender-hero dl {
   display: flex;
   margin-top: 1.75rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--border);
 }
 
 .prerender-hero dl > div {
@@ -202,22 +199,19 @@ body::before {
 .prerender-section-heading span,
 .prerender-post-meta {
   color: var(--text-muted);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
+  font-size: 0.75rem;
 }
 
 .prerender-post-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 2rem 1.5rem;
   margin-top: 1.25rem;
   list-style: none;
 }
 
 .prerender-post-item {
   min-width: 0;
-  border: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .prerender-post-item a {
@@ -225,8 +219,7 @@ body::before {
 }
 
 .prerender-post-item article {
-  min-height: 10rem;
-  padding: 1rem;
+  min-height: 8rem;
 }
 
 .prerender-post-item h3 {
@@ -247,7 +240,6 @@ body::before {
 .prerender-empty {
   margin-top: 1.25rem;
   padding: 2rem;
-  border: 1px solid var(--border);
   color: var(--text-muted);
   text-align: center;
 }
@@ -271,22 +263,20 @@ body::before {
 .prerender-article-header,
 .prerender-article-body,
 .prerender-related {
-  width: min(100%, 60rem);
+  /* Same reading width as the article column in PostPage (max-w-[880px]). */
+  width: min(100%, 880px);
   margin-inline: auto;
-  border: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .prerender-article-header {
-  padding: clamp(1.25rem, 4vw, 2rem);
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .prerender-category {
-  display: inline-flex;
-  padding: 0.25rem 0.65rem;
-  border: 1px solid var(--border);
-  background: var(--surface-muted);
-  font-size: 0.7rem;
+  color: var(--accent-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .prerender-article-header h1 {
@@ -316,13 +306,13 @@ body::before {
 }
 
 .prerender-article-body {
-  margin-top: 1.5rem;
-  padding: clamp(1.25rem, 4vw, 2.5rem);
+  margin-top: 2rem;
 }
 
 .prerender-related {
-  margin-top: 2rem;
-  padding: 1.5rem;
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border);
 }
 
 .prerender-related h2 {

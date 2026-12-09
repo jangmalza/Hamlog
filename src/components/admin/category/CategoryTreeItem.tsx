@@ -102,7 +102,7 @@ const CategoryTreeItem: React.FC<CategoryTreeItemProps> = ({
 
   return (
     <div ref={setNodeRef} style={style} className="touch-none">
-      <div className="mb-1.5 flex items-start gap-1.5">
+      <div className="mb-0.5 flex items-start gap-1.5">
         {hasChildren ? (
           <button
             type="button"
@@ -120,10 +120,8 @@ const CategoryTreeItem: React.FC<CategoryTreeItemProps> = ({
         )}
 
         <div
-          className={`group flex flex-1 items-start justify-between gap-2 rounded-lg border px-2.5 py-2 transition-all ${
-            isActive
-              ? 'border-[color:var(--accent)] bg-[var(--surface)] ring-1 ring-[color:var(--accent-soft)]'
-              : 'border-[color:var(--border)] bg-[var(--surface-muted)] hover:border-[color:var(--accent)] hover:bg-[var(--surface)]'
+          className={`group flex flex-1 items-start justify-between gap-2 rounded-md px-2.5 py-1.5 transition-colors ${
+            isActive ? 'bg-[var(--surface-muted)]' : 'hover:bg-[var(--surface-muted)]'
           }`}
           onClick={() => onSelectCategory(node.id)}
           role="button"
@@ -135,13 +133,13 @@ const CategoryTreeItem: React.FC<CategoryTreeItemProps> = ({
             }
           }}
         >
-          <div className="min-w-0 space-y-1.5">
+          <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {isManaged && !isDefault && !categorySaving && (
                 <div
                   {...attributes}
                   {...listeners}
-                  className="cursor-grab rounded-md border border-[color:var(--border)] p-0.5 text-[var(--text-muted)] transition hover:text-[var(--text)] active:cursor-grabbing"
+                  className="cursor-grab rounded-md p-0.5 text-[var(--text-muted)] transition hover:text-[var(--text)] active:cursor-grabbing"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <GripVertical size={13} />
@@ -149,24 +147,24 @@ const CategoryTreeItem: React.FC<CategoryTreeItemProps> = ({
               )}
               <p className="truncate text-[13px] font-semibold text-[var(--text)]">{node.name}</p>
               {isDefault && (
-                <span className="rounded-lg bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-strong)]">
+                <span className="text-[10px] font-semibold text-[var(--accent-strong)]">
                   기본
                 </span>
               )}
               {!isManaged && (
-                <span className="rounded-lg bg-red-100 dark:bg-red-400/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-300">
+                <span className="text-[10px] font-semibold text-red-600 dark:text-red-300">
                   자동 감지
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
-              <span className="rounded-md bg-[var(--surface)] px-1.5 py-0.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
+              <span>
                 전체 {node.count}개 글
               </span>
-              <span className="rounded-md bg-[var(--surface)] px-1.5 py-0.5">
+              <span>
                 직속 {node.directCount}
               </span>
-              <span className="rounded-md bg-[var(--surface)] px-1.5 py-0.5">
+              <span>
                 하위 {node.children.length}
               </span>
             </div>
@@ -216,10 +214,10 @@ const CategoryTreeItem: React.FC<CategoryTreeItemProps> = ({
       </div>
 
       {isEditing && (
-        <div className="mb-2 ml-7 rounded-lg border border-dashed border-[color:var(--border)] bg-[var(--surface)] p-3">
+        <div className="mb-3 ml-7 mt-1 border-l border-[color:var(--border-strong)] py-1 pl-3">
           <div className="grid gap-2 md:grid-cols-[1.4fr_1fr_auto]">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+              <label className="text-[10px] font-semibold text-[var(--text-muted)]">
                 이름 수정
               </label>
               <input
@@ -234,7 +232,7 @@ const CategoryTreeItem: React.FC<CategoryTreeItemProps> = ({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+              <label className="text-[10px] font-semibold text-[var(--text-muted)]">
                 상위 변경
               </label>
               <select

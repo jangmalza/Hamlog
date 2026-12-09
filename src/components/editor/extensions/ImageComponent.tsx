@@ -649,7 +649,7 @@ export const ImageComponent = ({ node, updateAttributes, selected, editor, getPo
 
                 <div className="image-metadata-fields mt-3 grid w-full gap-2 sm:grid-cols-2" onClick={(e) => e.stopPropagation()}>
                     <label className="block text-left">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-muted)]">
                             대체 텍스트
                         </span>
                         <input
@@ -666,7 +666,7 @@ export const ImageComponent = ({ node, updateAttributes, selected, editor, getPo
                         </span>
                     </label>
                     <label className="block text-left">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-muted)]">
                             캡션
                         </span>
                         <input
