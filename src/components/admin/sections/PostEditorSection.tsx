@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, Minimize2 } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import type { PostRevision, PostStatus } from '../../../data/blogData';
 import type { PostDraft } from '../../../types/admin';
@@ -8,9 +9,11 @@ import PostEditorCanvas from '../post/PostEditorCanvas';
 import PostEditorHeader from '../post/PostEditorHeader';
 import { DEFAULT_CATEGORY } from '../../../utils/category';
 import CategoryPicker from '../category/CategoryPicker';
-import PostInspector from '../post/PostInspector';
+import PostEditorMenu from '../post/PostEditorMenu';
+import PostToolsPanel from '../post/PostToolsPanel';
+import type { PostTool } from '../post/postTools';
+import { EditorToolbar } from '../../editor/EditorToolbar';
 import { useEditorToc } from '../../../hooks/useEditorToc';
-import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import type { BrowserSaveStatus } from '../../../hooks/useAutosave';
 
 export interface EditorHandlers {
@@ -96,12 +99,11 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
   onTogglePostList,
   onNewPost
 }) => {
-  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
-  const [desktopInspectorOpen, setDesktopInspectorOpen] = useState(true);
-  const isDesktopWorkspace = useMediaQuery('(min-width: 1024px)');
-  const inspectorOpen = !focusMode && !uiState.previewMode && (isDesktopWorkspace ? desktopInspectorOpen : mobileInspectorOpen);
+  const [selectedTool, setSelectedTool] = useState<PostTool | null>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const commandBarRef = useRef<HTMLDivElement>(null);
+  const toolbarRowRef = useRef<HTMLDivElement>(null);
+  const toolbarRegionRef = useRef<HTMLDivElement>(null);
+  const actionBarRef = useRef<HTMLDivElement>(null);
   const { draft, categoryTree, revisions, contentStats, currentCoverUrl, editor } = data;
   const {
     notice,
@@ -139,35 +141,50 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
     onInsertImageUrl,
     onImageUpload,
     fileInputRef,
-    onCoverUpload,
     onSetCoverFromContent,
     uploadLocalImage
   } = mediaHandlers;
   const { tocItems, handleTocLinkClick } = useEditorToc(editor);
 
+  // The outline, revisions and image cleanup are occasional tools: one at a
+  // time, beside the writing column, and never over the preview.
+  const activeTool = previewMode ? null : selectedTool;
+
+  // The top row sticks under the admin header and the action bar is pinned to
+  // the bottom; both can wrap, so whatever sits between them follows their
+  // measured heights instead of assuming one line each.
   useLayoutEffect(() => {
     const section = sectionRef.current;
-    const commandBar = commandBarRef.current;
-    if (!section || !commandBar) return;
+    const toolbarRow = toolbarRowRef.current;
+    const actionBar = actionBarRef.current;
+    if (!section || !toolbarRow || !actionBar) return;
 
-    const syncCommandBarHeight = () => {
-      const height = Math.ceil(commandBar.getBoundingClientRect().height);
-      if (height <= 0) return;
-      section.style.setProperty('--admin-post-command-offset', `${height}px`);
+    const syncOffsets = () => {
+      const toolbarHeight = Math.ceil(toolbarRow.getBoundingClientRect().height);
+      const actionHeight = Math.ceil(actionBar.getBoundingClientRect().height);
+      if (toolbarHeight > 0) section.style.setProperty('--admin-post-command-offset', `${toolbarHeight}px`);
+      if (actionHeight > 0) section.style.setProperty('--admin-post-action-offset', `${actionHeight}px`);
     };
 
-    syncCommandBarHeight();
+    syncOffsets();
     const resizeObserver = typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver(syncCommandBarHeight)
+      ? new ResizeObserver(syncOffsets)
       : null;
-    resizeObserver?.observe(commandBar);
-    window.addEventListener('resize', syncCommandBarHeight);
+    resizeObserver?.observe(toolbarRow);
+    resizeObserver?.observe(actionBar);
+    window.addEventListener('resize', syncOffsets);
 
     return () => {
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', syncCommandBarHeight);
+      window.removeEventListener('resize', syncOffsets);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (toolbarRegionRef.current) {
+      toolbarRegionRef.current.inert = previewMode;
+    }
+  }, [previewMode]);
 
   const autosaveLabel = (() => {
     if (!autosaveUpdatedAt) return '';
@@ -181,66 +198,92 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
     });
   })();
 
+  const sideButtonClass = 'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] md:h-8';
+
   return (
-    <div ref={sectionRef} className="mx-auto min-w-0 max-w-none">
+    <div ref={sectionRef} className="mx-auto min-w-0 max-w-none pb-[calc(var(--admin-post-action-offset)+1rem)]">
       <div
-        ref={commandBarRef}
+        ref={toolbarRowRef}
+        data-editor-top-edge
         className="sticky top-[var(--admin-header-offset)] z-30 border-b border-[color:var(--border)] bg-[var(--surface-overlay)] backdrop-blur"
       >
-        <div className="mx-auto flex max-w-[1500px] flex-col gap-1.5 px-3 py-1.5 lg:flex-row lg:items-center lg:justify-between">
-          <PostCommandBar
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-start gap-x-1 px-1 sm:px-3 md:flex-nowrap md:py-0.5">
+          {onTogglePostList && (
+            <button
+              id="admin-post-list-toggle"
+              type="button"
+              onClick={onTogglePostList}
+              aria-controls="admin-post-list-panel"
+              aria-expanded={Boolean(postListOpen)}
+              aria-label="글 목록"
+              title={postListOpen ? '글 목록 접기' : '글 목록 열기'}
+              className={`${sideButtonClass} mr-auto px-2.5 md:mr-0 ${postListOpen ? 'bg-[var(--surface-muted)]' : ''}`}
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              글 목록
+            </button>
+          )}
+
+          <div
+            ref={toolbarRegionRef}
+            className={`order-last min-w-0 basis-full border-t border-[color:var(--border)] md:order-none md:flex-1 md:basis-0 md:border-t-0 ${previewMode ? 'pointer-events-none opacity-60' : ''}`}
+            aria-hidden={previewMode}
+            data-testid="editor-toolbar-region"
+          >
+            <EditorToolbar
+              editor={editor}
+              onLink={onLink}
+              onToolbarImageUpload={onToolbarUpload}
+              onInsertImageUrl={onInsertImageUrl}
+              uploadingImage={uploadingImage}
+            />
+          </div>
+
+          <button
+            type="button"
+            data-testid="post-preview-toggle"
+            onClick={onTogglePreview}
+            aria-label={previewMode ? '편집' : '미리보기'}
+            title={previewMode ? '편집' : '미리보기'}
+            className={`${sideButtonClass} w-11 md:w-8 ${previewMode ? 'bg-[var(--surface-muted)]' : ''}`}
+          >
+            {previewMode ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+          {focusMode && onToggleFocus && (
+            <button
+              type="button"
+              onClick={onToggleFocus}
+              aria-label="집중 모드 끄기"
+              aria-pressed
+              title="집중 모드 끄기"
+              className={`${sideButtonClass} bg-[var(--surface-muted)] px-2.5`}
+            >
+              <Minimize2 size={15} aria-hidden="true" />
+              집중 해제
+            </button>
+          )}
+          <PostEditorMenu
             activeId={activeId}
-            status={draft.status}
             saving={saving}
-            isDirty={isDirty}
             previewMode={previewMode}
-            notice={notice}
-            onNoticeClick={onNoticeClick}
-            hasRestorableDraft={hasRestorableDraft}
-            autosaveLabel={autosaveLabel}
-            browserSaveStatus={browserSaveStatus}
-            browserSavedAt={browserSavedAt}
-            serverSavedAt={serverSavedAt}
-            onRestoreAutosave={onRestoreAutosave}
-            onDiscardAutosave={onDiscardAutosave}
-            inspectorOpen={inspectorOpen}
-            onToggleInspector={() => {
-              if (focusMode) {
-                onToggleFocus?.();
-                if (isDesktopWorkspace) setDesktopInspectorOpen(true);
-                else setMobileInspectorOpen(true);
-                return;
-              }
-              if (isDesktopWorkspace) {
-                setDesktopInspectorOpen(current => !current);
-              } else {
-                setMobileInspectorOpen(current => !current);
-              }
-            }}
-            postListOpen={postListOpen}
             focusMode={focusMode}
+            activeTool={activeTool}
+            revisionCount={revisions.length}
+            onSelectTool={tool => setSelectedTool(current => (current === tool ? null : tool))}
             onToggleFocus={onToggleFocus}
-            onTogglePostList={onTogglePostList}
             onNewPost={onNewPost}
-            onTogglePreview={onTogglePreview}
-            onSave={() => void onSave('수동 저장되었습니다.')}
-            onPublish={onPublish}
             onDelete={onDelete}
           />
         </div>
       </div>
 
-      <div className={`mx-auto grid min-w-0 max-w-[1500px] gap-4 px-3 ${inspectorOpen ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+      <div className={`mx-auto grid min-w-0 max-w-[1500px] gap-4 px-3 ${activeTool ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
         <div className="min-w-0">
           <PostEditorCanvas
             editor={editor}
             previewMode={previewMode}
             draft={draft}
             currentCoverUrl={currentCoverUrl}
-            onLink={onLink}
-            onToolbarUpload={onToolbarUpload}
-            onInsertImageUrl={onInsertImageUrl}
-            uploadingImage={uploadingImage}
             uploadError={uploadError}
             fileInputRef={fileInputRef}
             onImageUpload={onImageUpload}
@@ -291,31 +334,48 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
             </div>
           )}
 
-          <div className="h-8" />
         </div>
 
-        <div
-          id="post-inspector-panel"
-          className={`${inspectorOpen ? 'block' : 'hidden'} order-first min-w-0 lg:order-none`}
-        >
-          <PostInspector
-            activeId={activeId}
-            draft={draft}
-            categoryTree={categoryTree}
-            revisions={revisions}
-            revisionsLoading={revisionsLoading}
-            restoringRevisionId={restoringRevisionId}
+        {activeTool && (
+          <div className="order-first min-w-0 lg:order-none">
+            <PostToolsPanel
+              tool={activeTool}
+              activeId={activeId}
+              draft={draft}
+              revisions={revisions}
+              revisionsLoading={revisionsLoading}
+              restoringRevisionId={restoringRevisionId}
+              onRestoreRevision={onRestoreRevision}
+              tocItems={tocItems}
+              onTocLinkClick={handleTocLinkClick}
+              onClose={() => setSelectedTool(null)}
+            />
+          </div>
+        )}
+      </div>
+
+      <div
+        ref={actionBarRef}
+        data-editor-bottom-edge
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--border)] bg-[var(--surface-overlay)] pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      >
+        <div className="mx-auto max-w-[1500px] px-3 py-1.5">
+          <PostCommandBar
+            status={draft.status}
+            saving={saving}
+            isDirty={isDirty}
             contentStats={contentStats}
-            tagInput={tagInput}
-            onTagInputChange={onInputChange}
-            onTagKeyDown={onKeyDown}
-            onTagBlur={onBlur}
-            onRemoveTag={onRemove}
-            onUpdateDraft={updateDraft}
-            onCoverUpload={onCoverUpload}
-            onRestoreRevision={onRestoreRevision}
-            tocItems={tocItems}
-            onTocLinkClick={handleTocLinkClick}
+            notice={notice}
+            onNoticeClick={onNoticeClick}
+            hasRestorableDraft={hasRestorableDraft}
+            autosaveLabel={autosaveLabel}
+            browserSaveStatus={browserSaveStatus}
+            browserSavedAt={browserSavedAt}
+            serverSavedAt={serverSavedAt}
+            onRestoreAutosave={onRestoreAutosave}
+            onDiscardAutosave={onDiscardAutosave}
+            onSave={() => void onSave('수동 저장되었습니다.')}
+            onPublish={onPublish}
           />
         </div>
       </div>

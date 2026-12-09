@@ -11,6 +11,12 @@ async function login(page: Page) {
   expect(response.ok()).toBe(true);
 }
 
+// Focus mode, new post and delete live in the writing screen's "more" menu.
+async function choosePostMenuItem(page: Page, name: string) {
+  await page.getByRole('button', { name: '글 메뉴 열기', exact: true }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+}
+
 async function expectNoOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await page.getByTestId('post-command-bar').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -62,12 +68,10 @@ for (const width of [320, 390, 1600]) {
     const beforeTop = (await editor.boundingBox())!.y;
     await editor.evaluate(element => { element.dataset.mountProbe = 'same-editor'; });
     const listWasOpen = await page.locator('#admin-post-list-panel').isVisible();
-    const inspectorWasOpen = await page.locator('#post-inspector-panel').isVisible();
 
-    await page.getByRole('button', { name: '집중 모드 켜기', exact: true }).click();
+    await choosePostMenuItem(page, '집중 모드 켜기');
     await expect(page.locator('.admin-compact header')).toBeHidden();
     await expect(page.locator('#admin-post-list-panel')).toBeHidden();
-    await expect(page.locator('#post-inspector-panel')).toBeHidden();
     await expect(page.getByRole('button', { name: '집중 모드 끄기', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => page.locator('.admin-compact').evaluate(element =>
       parseFloat(getComputedStyle(element).getPropertyValue('--admin-header-offset')))).toBe(0);
@@ -81,14 +85,17 @@ for (const width of [320, 390, 1600]) {
     await page.getByRole('button', { name: '집중 모드 끄기', exact: true }).click();
     await expect(page.locator('.admin-compact header')).toBeVisible();
     expect(await page.locator('#admin-post-list-panel').isVisible()).toBe(listWasOpen);
-    expect(await page.locator('#post-inspector-panel').isVisible()).toBe(inspectorWasOpen);
     await expect(title).toHaveValue('집중해 작성 중인 제목');
     await expect(editor).toHaveText('아직 서버에 저장하지 않은 본문');
     await expectNoOverflow(page);
-    await page.getByRole('button', { name: '집중 모드 켜기', exact: true }).click();
-    await page.getByRole('button', { name: '글 설정 열기', exact: true }).click();
-    await expect(page.locator('#post-inspector-panel')).toBeVisible();
-    await expect(page.getByRole('button', { name: '집중 모드 켜기', exact: true })).toBeVisible();
+    // A tool opened on purpose does not end focus mode, and the edits stay.
+    await choosePostMenuItem(page, '집중 모드 켜기');
+    await choosePostMenuItem(page, '목차');
+    await expect(page.locator('#post-tools-panel')).toBeVisible();
+    await expect(page.locator('.admin-compact header')).toBeHidden();
+    await expect(page.getByRole('button', { name: '집중 모드 끄기', exact: true })).toBeVisible();
+    await expect(title).toHaveValue('집중해 작성 중인 제목');
+    await expectNoOverflow(page);
   });
 }
 
@@ -111,9 +118,9 @@ test('trash restores privately without replacing current edits and permanently d
     expect(dialog.message()).toContain('휴지통');
     void dialog.accept();
   });
-  await page.getByRole('button', { name: '집중 모드 켜기', exact: true }).click();
+  await choosePostMenuItem(page, '집중 모드 켜기');
   const moved = page.waitForResponse(response => response.request().method() === 'DELETE' && response.url().endsWith(`/posts/${post.id}`));
-  await page.getByRole('button', { name: '글 삭제', exact: true }).click();
+  await choosePostMenuItem(page, '글 삭제');
   expect((await moved).status()).toBe(204);
   await expect(title).toHaveValue('');
   await expect(page.locator('.admin-compact header')).toBeVisible();
@@ -165,7 +172,7 @@ test('mobile trash reports loading errors, retries, and traps keyboard focus', a
     ? { status: 500, json: { message: '휴지통 테스트 조회 실패' } }
     : { json: { posts: [], total: 0 } }));
   await page.goto('/admin?section=posts');
-  await page.getByRole('button', { name: '목록', exact: true }).click();
+  await page.getByRole('button', { name: '글 목록', exact: true }).click();
   const trigger = page.getByRole('button', { name: '휴지통 열기', exact: true });
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: '글 휴지통', exact: true });

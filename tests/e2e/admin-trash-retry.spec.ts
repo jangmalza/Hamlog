@@ -10,7 +10,7 @@ async function openTrash(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.request.post('/api/auth/login', { data: { password: process.env.ADMIN_PASSWORD ?? 'e2e-password' } });
   await page.goto('/admin?section=posts');
-  await page.getByRole('button', { name: '목록', exact: true }).click();
+  await page.getByRole('button', { name: '글 목록', exact: true }).click();
   await page.getByRole('button', { name: '휴지통 열기', exact: true }).click();
   return page.getByRole('dialog', { name: '글 휴지통', exact: true });
 }

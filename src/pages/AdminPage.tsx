@@ -48,7 +48,8 @@ const AdminPage: React.FC = () => {
   const [logoutError, setLogoutError] = useState('');
   const [editorDirty, setEditorDirty] = useState(false);
   const [postListOpen, setPostListOpen] = useState(false);
-  const [desktopPostListOpen, setDesktopPostListOpen] = useState(true);
+  // The writing screen opens on its own; the list is one click away on every width.
+  const [desktopPostListOpen, setDesktopPostListOpen] = useState(false);
   const [writingFocus, setWritingFocus] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const isWideWorkspace = useMediaQuery('(min-width: 1536px)');
@@ -203,6 +204,8 @@ const AdminPage: React.FC = () => {
     setEditorDirty(false);
     setWritingFocus(false);
     updateAdminLocation({ post: null }, { replace: true });
+    // Back to the list on every width: the post that was open is gone.
+    setDesktopPostListOpen(true);
     setPostListVisibility(true);
   };
 
@@ -339,13 +342,13 @@ const AdminPage: React.FC = () => {
 
               <div
                 id="admin-post-editor-panel"
-                className={`${postListOpen && !writingFocus ? 'hidden' : 'block'} min-w-0 2xl:block`}
+                className={`${postListOpen && !writingFocus ? 'hidden' : 'block'} -mt-4 min-w-0 sm:-mt-5 2xl:block`}
               >
                 {waitingForRequestedPost ? (
                   <section
                     data-testid="admin-post-load-state"
                     aria-busy={requestedPostLoading}
-                    className="py-4"
+                    className="pb-4 pt-8 sm:pt-9"
                   >
                     {requestedPostLoading ? (
                       <LoadingSpinner message="선택한 글을 불러오는 중..." />
@@ -378,7 +381,7 @@ const AdminPage: React.FC = () => {
                   <>
                     {postFetchError && (
                       <div data-testid="admin-post-refresh-error" role="alert"
-                        className="mb-3 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-4 text-sm">
+                        className="mb-3 mt-8 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-4 text-sm sm:mt-9">
                         <p>글 목록을 갱신하지 못했습니다. 편집 중인 내용은 유지됩니다.</p>
                         <p className="mt-1 text-[var(--text-muted)]">{postFetchError}</p>
                         <button type="button" disabled={loading} onClick={() => void fetchPosts('full')}

@@ -153,6 +153,7 @@ test('background refresh loading, failure and a missing list entry never unmount
   await title.fill('유지되어야 할 편집 제목');
   await page.locator('.ProseMirror').fill('유지되어야 할 편집 본문');
   await title.evaluate(element => element.setAttribute('data-editor-instance', 'original'));
+  await page.getByRole('button', { name: '글 목록', exact: true }).click();
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   await expect.poll(() => reads).toBe(2);
   await expect(title).toHaveAttribute('data-editor-instance', 'original');
@@ -282,7 +283,10 @@ for (const action of ['save', 'delete'] as const) {
     await page.locator('.ProseMirror').fill('인증이 만료되어도 복구할 본문');
     // Exercise the lifecycle flush rather than waiting for the debounce timer.
     if (action === 'save') await title.press('Control+s');
-    else await page.getByRole('button', { name: '글 삭제', exact: true }).click();
+    else {
+      await page.getByRole('button', { name: '글 메뉴 열기', exact: true }).click();
+      await page.getByRole('button', { name: '글 삭제', exact: true }).click();
+    }
     await expect(page.getByLabel('관리자 비밀번호', { exact: true })).toBeVisible();
     const returnUrl = new URL(page.url());
     expect(returnUrl.origin).toBe(originalOrigin);

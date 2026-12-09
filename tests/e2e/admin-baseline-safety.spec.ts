@@ -41,6 +41,7 @@ test('a list refresh cannot advance the base version of a dirty draft', async ({
   await title.fill('내가 수정한 제목');
   serverPost = { ...serverPost, contentJson: content('다른 탭이 수정한 본문'), contentHtml: '<p>다른 탭이 수정한 본문</p>', updatedAt: '2026-09-12T02:00:00.000Z' };
   const readsBeforeRefresh = listReads;
+  await page.getByRole('button', { name: '글 목록', exact: true }).click();
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   await expect.poll(() => listReads).toBeGreaterThan(readsBeforeRefresh);
   await expect(page.getByTestId('server-save-status')).toContainText('11:00:00');

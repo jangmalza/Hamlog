@@ -1,14 +1,13 @@
 import React from 'react';
-import { ChevronDown, Eye, EyeOff, List, Maximize2, Minimize2, Plus, Save, Send, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import type { PostStatus } from '../../../data/blogData';
 import type { BrowserSaveStatus } from '../../../hooks/useAutosave';
 
 interface PostCommandBarProps {
-  activeId: string | null;
   status: PostStatus;
   saving: boolean;
   isDirty: boolean;
-  previewMode: boolean;
+  contentStats: { chars: number; words: number };
   notice: string;
   onNoticeClick?: () => void;
   hasRestorableDraft?: boolean;
@@ -18,17 +17,8 @@ interface PostCommandBarProps {
   serverSavedAt?: string | null;
   onRestoreAutosave?: () => void;
   onDiscardAutosave?: () => void;
-  inspectorOpen: boolean;
-  onToggleInspector: () => void;
-  postListOpen?: boolean;
-  focusMode?: boolean;
-  onToggleFocus?: () => void;
-  onTogglePostList?: () => void;
-  onNewPost?: () => void;
-  onTogglePreview: () => void;
   onSave: () => void;
   onPublish: () => void;
-  onDelete: () => void;
 }
 
 const statusLabels: Record<PostStatus, string> = {
@@ -37,12 +27,15 @@ const statusLabels: Record<PostStatus, string> = {
   published: '발행'
 };
 
+/**
+ * The bar pinned to the bottom of the writing screen: where the post stands on
+ * the left, the two ways to keep it (save, or finish and publish) on the right.
+ */
 const PostCommandBar: React.FC<PostCommandBarProps> = ({
-  activeId,
   status,
   saving,
   isDirty,
-  previewMode,
+  contentStats,
   notice,
   onNoticeClick,
   hasRestorableDraft,
@@ -52,17 +45,8 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
   serverSavedAt,
   onRestoreAutosave,
   onDiscardAutosave,
-  inspectorOpen,
-  onToggleInspector,
-  postListOpen,
-  focusMode = false,
-  onToggleFocus,
-  onTogglePostList,
-  onNewPost,
-  onTogglePreview,
   onSave,
-  onPublish,
-  onDelete
+  onPublish
 }) => {
   const statusLabel = statusLabels[status];
   const saveLabel = status === 'draft' ? '초안 저장' : '변경 저장';
@@ -84,10 +68,10 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
           : serverSavedAt ? '서버 저장됨' : '서버 미저장';
 
   return (
-    <div data-testid="post-command-bar" className="flex w-full flex-col gap-1.5 lg:flex-row lg:items-center lg:justify-between">
-      <div className="relative min-w-0">
+    <div data-testid="post-command-bar" className="flex w-full items-center justify-between gap-3 sm:gap-4">
+      <div className="relative min-w-0 flex-1">
         <div
-          className="flex flex-wrap items-center gap-2 text-xs leading-6 text-[var(--text-muted)]"
+          className="flex flex-wrap items-center gap-x-2.5 gap-y-0 text-xs leading-6 text-[var(--text-muted)]"
         >
           <span
             aria-label={`현재 글 상태: ${statusLabel}`}
@@ -119,9 +103,9 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
             }
           }}>
             <summary aria-label="저장 상태 상세" className={`flex cursor-pointer list-none items-center gap-1 rounded px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${browserSaveStatus === 'error' ? 'text-red-600 dark:text-red-300' : ''}`}>
-              <span role="status" aria-live="polite">{compactSaveStatus}</span><ChevronDown size={13} aria-hidden="true" />
+              <span role="status" aria-live="polite">{compactSaveStatus}</span><ChevronUp size={13} aria-hidden="true" />
             </summary>
-            <div className="absolute left-0 top-full z-50 mt-1 w-[min(280px,calc(100vw-5rem))] space-y-2 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-3 text-xs leading-5 shadow-lg">
+            <div className="absolute bottom-full left-0 z-50 mb-1 w-[min(280px,calc(100vw-2rem))] space-y-2 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-3 text-xs leading-5 shadow-lg">
               <p data-testid="browser-save-status">{browserStatusLabels[browserSaveStatus]}</p>
               <p data-testid="server-save-status">{saving ? '서버 저장 중…' : serverSavedAt ? `서버 저장 · ${formatSavedAt(serverSavedAt)}` : '서버 미저장'}</p>
               {isDirty && hasRestorableDraft && (
@@ -130,127 +114,62 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
               <p>브라우저 임시본은 이 기기에만 보관됩니다. 다른 기기에서 이어 쓰려면 서버에 저장하세요. 시각은 한국 시간입니다.</p>
             </div>
           </details>
+          <span
+            className="tabular-nums"
+            title={`단어 ${contentStats.words.toLocaleString('ko-KR')}개`}
+          >
+            {contentStats.chars.toLocaleString('ko-KR')}자
+          </span>
           {notice ? (
             <p role={browserSaveStatus === 'error' ? 'alert' : 'status'} className="basis-full break-words text-xs leading-5">
               {onNoticeClick ? <button type="button" onClick={onNoticeClick} className="text-left text-[var(--accent-strong)] underline">{notice}</button> : notice}
             </p>
           ) : null}
           {hasRestorableDraft && (
-            <>
+            <span className="inline-flex flex-wrap items-center gap-x-2.5">
               <span>임시 저장본 {autosaveLabel ? `(${autosaveLabel})` : ''}</span>
-              <button
-                type="button"
-                onClick={() => onRestoreAutosave?.()}
-                className="border-b border-[color:var(--border)] text-[var(--text)] transition hover:border-[color:var(--accent)]"
-              >
-                복구
-              </button>
-              <button
-                type="button"
-                onClick={() => onDiscardAutosave?.()}
-                className="border-b border-transparent transition hover:border-red-300 hover:text-red-500 dark:hover:text-red-300"
-              >
-                삭제
-              </button>
-            </>
+              {/* The two answers stay side by side even when the bar wraps. */}
+              <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={() => onRestoreAutosave?.()}
+                  className="border-b border-[color:var(--border)] text-[var(--text)] transition hover:border-[color:var(--accent)]"
+                >
+                  복구
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDiscardAutosave?.()}
+                  className="border-b border-transparent transition hover:border-red-300 hover:text-red-500 dark:hover:text-red-300"
+                >
+                  삭제
+                </button>
+              </span>
+            </span>
           )}
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onToggleFocus && <button type="button" onClick={onToggleFocus} aria-label={focusMode ? '집중 모드 끄기' : '집중 모드 켜기'} aria-pressed={focusMode}
-            title={focusMode ? '집중 모드 끄기' : '집중 모드 켜기'} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-[var(--surface-muted)] sm:min-h-9 sm:min-w-0">
-            {focusMode ? <Minimize2 size={15} /> : <Maximize2 size={15} />}<span className="hidden sm:inline">{focusMode ? '집중 해제' : '집중'}</span>
-          </button>}
-          {onTogglePostList && (
-            <button
-              id="admin-post-list-toggle"
-              type="button"
-              onClick={onTogglePostList}
-              aria-controls="admin-post-list-panel"
-              aria-expanded={Boolean(postListOpen)}
-              title={postListOpen ? '글 목록 접기' : '글 목록 열기'}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] sm:min-h-9"
-            >
-              <List size={15} />
-              목록
-            </button>
-          )}
-          {onNewPost && (
-            <button
-              type="button"
-              onClick={onNewPost}
-              disabled={saving || !activeId}
-              aria-label="새 글 작성"
-              title={activeId ? '새 글 작성' : '새 글을 작성 중입니다'}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9 sm:min-w-0"
-            >
-              <Plus size={15} />
-              <span className="hidden min-[360px]:inline">새 글</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onToggleInspector}
-            disabled={previewMode}
-            aria-expanded={inspectorOpen}
-            aria-controls="post-inspector-panel"
-            aria-label={inspectorOpen ? '글 설정 닫기' : '글 설정 열기'}
-            title={inspectorOpen ? '글 설정 닫기' : '글 설정 열기'}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-h-9 sm:min-w-0"
-          >
-            <SlidersHorizontal size={15} />
-            <span className="hidden sm:inline">글 설정</span>
-          </button>
-          <button
-            type="button"
-            data-testid="post-preview-toggle"
-            onClick={onTogglePreview}
-            aria-label={previewMode ? '편집' : '미리보기'}
-            title={previewMode ? '편집' : '미리보기'}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] sm:min-h-9 sm:min-w-0"
-          >
-            {previewMode ? <EyeOff size={14} /> : <Eye size={14} />}
-            <span className="hidden sm:inline">{previewMode ? '편집' : '미리보기'}</span>
-          </button>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {activeId && (
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={saving}
-              aria-label="글 삭제"
-              title="휴지통으로 이동"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-red-500 dark:text-red-300 transition-colors hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-400/10 sm:min-h-9 sm:min-w-0"
-            >
-              <Trash2 size={14} />
-              <span className="hidden sm:inline">삭제</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={saving || hasRestorableDraft}
-            title={saveLabel}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-h-9 sm:flex-none"
-          >
-            <Save size={14} />
-            {saving ? '저장 중' : saveLabel}
-          </button>
-          <button
-            type="button"
-            data-testid="post-publish-button"
-            onClick={onPublish}
-            disabled={saving || hasRestorableDraft}
-            title="발행 설정"
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-[var(--text)] px-3 text-xs font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50 sm:min-h-9 sm:flex-none"
-          >
-            <Send size={14} />
-            발행 설정
-          </button>
-        </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={saving || hasRestorableDraft}
+          title={saveLabel}
+          className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-md border border-[color:var(--border)] px-3.5 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-h-9 sm:px-4"
+        >
+          {saving ? '저장 중' : saveLabel}
+        </button>
+        <button
+          type="button"
+          data-testid="post-publish-button"
+          onClick={onPublish}
+          disabled={saving || hasRestorableDraft}
+          title="발행 설정 열기"
+          className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-md bg-[var(--text)] px-5 text-xs font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50 sm:min-h-9"
+        >
+          완료
+        </button>
       </div>
     </div>
   );

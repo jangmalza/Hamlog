@@ -6,6 +6,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import type { Slice } from '@tiptap/pm/model';
 import { getEditorExtensions } from '../editor/editorConfig';
 import { getEditorContentSnapshot } from '../editor/utils/editorContentSnapshot';
+import { keepCaretClearOfEditorBars } from '../editor/utils/caretVisibility';
 
 interface UseTiptapEditorProps {
     editorDocumentKey: number;
@@ -50,7 +51,8 @@ export const useTiptapEditor = ({
                 class: 'tiptap-editor border-none shadow-none outline-none ring-0 focus:ring-0 focus:outline-none'
             },
             handlePaste,
-            handleDrop
+            handleDrop,
+            handleScrollToSelection: keepCaretClearOfEditorBars
         }
     }, [editorDocumentKey]);
 

@@ -178,8 +178,8 @@ export function EditorToolbar({
   };
 
   return (
-    <div className="border-b border-[color:var(--border)] bg-[var(--surface-overlay)] py-0.5 backdrop-blur" role="toolbar" aria-label="글 편집 도구">
-      <div className="flex min-w-0 items-center gap-0.5">
+    <div className="py-0.5" role="toolbar" aria-label="글 편집 도구">
+      <div className="flex min-w-0 items-center justify-center gap-0.5">
         {scrollHint.overflow && (
           <button
             type="button"
@@ -197,10 +197,10 @@ export function EditorToolbar({
         )}
         <div
           ref={toolbarScrollRef}
-          className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]"
+          className="min-w-0 flex-initial overflow-x-auto overscroll-x-contain [scrollbar-width:thin]"
           data-testid="editor-toolbar-scroll"
         >
-          <div className="mx-auto flex min-w-max max-w-[1500px] flex-nowrap items-center gap-1 px-0">
+          <div className="mx-auto flex w-max flex-nowrap items-center gap-1 px-0">
             <ToolbarGroup label="실행 기록">
               <ToolbarActionButtons actions={historyActions} />
             </ToolbarGroup>

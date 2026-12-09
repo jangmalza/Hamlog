@@ -298,10 +298,14 @@ test('admin editor toolbar is grouped and accessible', async ({ page }) => {
   await toolbar.getByRole('button', { name: '코드 블록' }).click();
   await expect(page.getByRole('group', { name: '코드 언어 선택' }).getByRole('button', { name: 'Mermaid' })).toBeVisible();
 
-  await page.getByRole('button', { name: '글 설정 열기' }).click();
-  await expect(page.getByRole('heading', { name: '발행과 메타' })).toBeVisible();
-  await page.getByRole('button', { name: /^SEO/ }).click();
-  await expect(page.getByPlaceholder('검색 결과 제목')).toBeVisible();
+  // Search metadata is part of the publish sheet, folded away until asked for.
+  await page.getByTestId('post-publish-button').click();
+  const publishSheet = page.getByRole('dialog', { name: '발행 설정' });
+  await expect(publishSheet.getByPlaceholder('검색 결과 제목')).toHaveCount(0);
+  await publishSheet.getByRole('button', { name: /^검색 노출/ }).click();
+  await expect(publishSheet.getByPlaceholder('검색 결과 제목')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(publishSheet).toBeHidden();
 
   await page.getByTestId('editor-image-input').setInputFiles({
     name: 'too-large.png',
@@ -390,7 +394,7 @@ test('admin editor keeps the mobile workspace focused without page overflow', as
   }));
   expect(pageWidth.scrollWidth).toBeLessThanOrEqual(pageWidth.clientWidth);
 
-  const listToggle = page.getByRole('button', { name: '목록', exact: true });
+  const listToggle = page.getByRole('button', { name: '글 목록', exact: true });
   await expect(listToggle).toHaveAttribute('aria-expanded', 'false');
   await listToggle.click();
   await expect(titleInput).toBeHidden();
@@ -1339,6 +1343,8 @@ test('mobile publish actions remain in view while the dialog fields scroll', asy
   const dialog = page.getByRole('dialog', { name: '발행 설정' });
   const cancel = dialog.getByRole('button', { name: '취소', exact: true });
   const publish = dialog.getByRole('button', { name: '비공개 저장' });
+  // The sheet slides up; positions are compared once it has settled.
+  await dialog.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
   await expect(cancel).toBeInViewport({ ratio: 1 });
   await expect(publish).toBeInViewport({ ratio: 1 });
   const initialY = (await publish.boundingBox())?.y ?? -1;
@@ -1541,12 +1547,11 @@ test('admin can publish a simple post and view it publicly', async ({ page }) =>
   await editor.click();
   await page.keyboard.type(body);
 
-  await page.getByRole('button', { name: /^SEO/ }).click();
-  await page.getByPlaceholder('검색 결과 제목').fill(seoTitle);
-
   await page.getByTestId('post-publish-button').click();
   const publishDialog = page.getByRole('dialog', { name: '발행 설정' });
   await expect(publishDialog).toBeVisible();
+  await publishDialog.getByRole('button', { name: /^검색 노출/ }).click();
+  await publishDialog.getByPlaceholder('검색 결과 제목').fill(seoTitle);
   await publishDialog.locator('input[type="radio"]').first().check();
   await expect(publishDialog.locator('[data-quality-id="seo-description"]'))
     .toContainText('권장');

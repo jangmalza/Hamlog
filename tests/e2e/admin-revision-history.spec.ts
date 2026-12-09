@@ -35,10 +35,11 @@ async function login(page: Page) {
 }
 
 async function openHistory(page: Page) {
-  const openInspector = page.getByRole('button', { name: '글 설정 열기', exact: true });
-  if (await openInspector.isVisible()) await openInspector.click();
-  const toggle = page.getByRole('button', { name: /^리비전/ });
-  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  const panelTitle = page.locator('#post-tools-panel').getByRole('heading', { name: /^리비전/ });
+  if (await panelTitle.isVisible()) return;
+  await page.getByRole('button', { name: '글 메뉴 열기', exact: true }).click();
+  await page.getByRole('button', { name: '리비전', exact: true }).click();
+  await expect(panelTitle).toBeVisible();
 }
 
 async function navigatePost(page: Page, id: string) {

@@ -1,23 +1,18 @@
 import { EditorContent } from '@tiptap/react';
 import type { Editor } from '@tiptap/react';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { PostDraft } from '../../../types/admin';
 import PostArticleHeader from '../../PostArticleHeader';
 import PostContent from '../../PostContent';
 import { EditorActionContext } from '../../../contexts/EditorActionContext';
 import { ColumnBubbleMenu } from '../../editor/extensions/ColumnBubbleMenu';
 import { TableBubbleMenu } from '../../editor/extensions/TableBubbleMenu';
-import { EditorToolbar } from '../../editor/EditorToolbar';
 
 interface PostEditorCanvasProps {
   editor: Editor | null;
   previewMode: boolean;
   draft: Pick<PostDraft, 'title' | 'summary' | 'tags' | 'contentHtml'>;
   currentCoverUrl?: string;
-  onLink: () => void;
-  onToolbarUpload: () => void;
-  onInsertImageUrl: () => void;
-  uploadingImage: boolean;
   uploadError: string | null;
   fileInputRef: React.RefObject<HTMLInputElement>;
   onImageUpload: (file: File) => void;
@@ -31,10 +26,6 @@ export default function PostEditorCanvas({
   previewMode,
   draft,
   currentCoverUrl,
-  onLink,
-  onToolbarUpload,
-  onInsertImageUrl,
-  uploadingImage,
   uploadError,
   fileInputRef,
   onImageUpload,
@@ -42,32 +33,8 @@ export default function PostEditorCanvas({
   uploadLocalImage,
   children
 }: PostEditorCanvasProps) {
-  const toolbarStateClass = previewMode ? 'pointer-events-none opacity-60' : '';
-  const toolbarRegionRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    if (toolbarRegionRef.current) {
-      toolbarRegionRef.current.inert = previewMode;
-    }
-  }, [previewMode]);
-
   return (
     <>
-      <div
-        ref={toolbarRegionRef}
-        className={`relative z-20 sm:sticky sm:top-[calc(var(--admin-header-offset)+var(--admin-post-command-offset))] ${toolbarStateClass}`}
-        aria-hidden={previewMode}
-        data-testid="editor-toolbar-region"
-      >
-        <EditorToolbar
-          editor={editor}
-          onLink={onLink}
-          onToolbarImageUpload={onToolbarUpload}
-          onInsertImageUrl={onInsertImageUrl}
-          uploadingImage={uploadingImage}
-        />
-      </div>
-
       {uploadError && (
         <p role="alert" className="text-xs text-red-500 dark:text-red-300">{uploadError}</p>
       )}

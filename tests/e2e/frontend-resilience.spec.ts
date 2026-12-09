@@ -111,19 +111,21 @@ test('editor preview shows the current title, summary and tags without tag editi
   await expect(publicHeader.getByRole('link', { name: '#기존태그' })).toBeVisible();
 
   await page.goto(`/admin?section=posts&post=${post.id}`);
-  const inspector = page.locator('#post-inspector-panel');
   const title = page.getByRole('textbox', { name: '글 제목' });
-  const summary = inspector.getByPlaceholder('글 요약...');
+  const publishSheet = page.getByRole('dialog', { name: '발행 설정' });
+  const summary = publishSheet.getByPlaceholder('목록과 검색 결과에서 글의 핵심을 설명하는 구체적인 1~2문장');
   const editorTagInput = page.getByPlaceholder('#태그입력', { exact: true });
-  const inspectorTagInput = inspector.getByPlaceholder('태그 입력 후 Enter');
+  const postMenu = page.getByRole('button', { name: '글 메뉴 열기', exact: true });
   await expect(title).toHaveValue(post.title);
   await title.fill(nextTitle);
+  // The summary is written in the publish sheet; closing it keeps the text.
+  await page.getByTestId('post-publish-button').click();
   await summary.fill(nextSummary);
-  await inspector.getByRole('button', { name: /^태그와 통계/ }).click();
-  await expect(inspectorTagInput).toBeEditable();
+  await page.keyboard.press('Escape');
+  await expect(publishSheet).toBeHidden();
   await editorTagInput.fill('새태그');
   await editorTagInput.press('Enter');
-  await expect(inspector.getByRole('button', { name: '태그 삭제' })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^#(기존태그|새태그)$/ })).toHaveCount(2);
 
   const previewToggle = page.getByTestId('post-preview-toggle');
   await previewToggle.click();
@@ -134,27 +136,29 @@ test('editor preview shows the current title, summary and tags without tag editi
   await expect(preview.getByText('#새태그', { exact: true })).toBeVisible();
   await expect(preview.getByRole('link', { name: /^#/ })).toHaveCount(0);
   await expect(title).toHaveCount(0);
-  await expect(summary).toBeHidden();
   await expect(editorTagInput).toBeHidden();
-  await expect(inspectorTagInput).toBeHidden();
   await expect(page.getByRole('button', { name: /^(태그 삭제|#기존태그|#새태그)$/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '글 설정 열기' })).toBeDisabled();
+  // The side tools never open over the preview.
+  await postMenu.click();
+  for (const tool of ['목차', '리비전', '이미지 정리']) {
+    await expect(page.getByRole('button', { name: tool, exact: true })).toBeDisabled();
+  }
+  await page.keyboard.press('Escape');
 
   await previewToggle.click();
   await expect(preview).toHaveCount(0);
   await expect(title).toHaveValue(nextTitle);
-  await expect(summary).toHaveValue(nextSummary);
   await expect(editorTagInput).toBeEditable();
-  await expect(inspectorTagInput).toBeEditable();
   await page.getByRole('button', { name: '#새태그', exact: true }).click();
-  await expect(inspector.getByRole('button', { name: '태그 삭제' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^#(기존태그|새태그)$/ })).toHaveCount(1);
 
   await previewToggle.click();
   await expect(preview).toBeVisible();
   await expect(preview.getByText('#새태그', { exact: true })).toHaveCount(0);
   await page.getByTestId('post-publish-button').click();
   await expect(preview).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: '발행 설정' }).getByPlaceholder('#태그입력')).toBeEditable();
+  await expect(publishSheet.getByPlaceholder('#태그입력')).toBeEditable();
+  await expect(summary).toHaveValue(nextSummary);
 });
 
 for (const mode of ['blocked-read', 'full-write', 'invalid-values'] as const) {
@@ -183,6 +187,7 @@ for (const mode of ['blocked-read', 'full-write', 'invalid-values'] as const) {
     await mockApplication(page, [published, draft]);
     await page.goto(`/admin?section=posts&post=${published.id}`);
     await expect(page.getByPlaceholder('제목을 입력하세요')).toHaveValue(published.title);
+    await page.getByRole('button', { name: '글 목록', exact: true }).click();
     const list = page.locator('#admin-post-list-panel');
     await expect(list.getByRole('heading', { name: published.title, exact: true })).toBeVisible();
     await expect(list.getByRole('heading', { name: draft.title, exact: true })).toBeVisible();

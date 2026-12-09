@@ -180,9 +180,10 @@ test('dark editor, dialogs, and public diagrams stay readable without changing s
     }, title);
     postId = post.id;
     await page.goto(`/admin?section=posts&post=${postId}`);
-    const toolbar = page.getByRole('toolbar', { name: '글 편집 도구' });
     await expect(page.locator('.ProseMirror')).toHaveCSS('background-color', 'rgb(23, 30, 42)');
-    await expect(toolbar).toHaveCSS('background-color', 'rgba(23, 30, 42, 0.95)');
+    // The row that holds the tools (with the list, preview and menu buttons) draws the surface.
+    await expect(page.locator('[data-editor-top-edge]')).toHaveCSS('background-color', 'rgba(23, 30, 42, 0.95)');
+    await expect(page.locator('[data-editor-bottom-edge]')).toHaveCSS('background-color', 'rgba(23, 30, 42, 0.95)');
     await expect(page.locator('.ProseMirror span').filter({ hasText: /^글자색 문구$/ })).toHaveCSS('color', 'rgb(229, 234, 243)');
     await expect(page.locator('.ProseMirror mark')).toHaveCSS('color', 'rgb(17, 17, 17)');
     const diagram = page.locator('.mermaid-node .mermaid-render svg');

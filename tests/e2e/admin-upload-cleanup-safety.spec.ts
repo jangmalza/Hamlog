@@ -1,4 +1,23 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function openImageCleanup(page: Page) {
+  await page.getByRole('button', { name: '글 메뉴 열기', exact: true }).click();
+  await page.getByRole('button', { name: '이미지 정리', exact: true }).click();
+  const tools = page.locator('#post-tools-panel');
+  await expect(tools.getByRole('heading', { name: '이미지 정리', exact: true })).toBeVisible();
+  return tools;
+}
+
+// The cover can be given by address in the publish sheet.
+async function setCoverByAddress(page: Page, address: string) {
+  await page.getByTestId('post-publish-button').click();
+  const sheet = page.getByRole('dialog', { name: '발행 설정' });
+  const field = sheet.getByLabel('대표 이미지 주소', { exact: true });
+  if (!await field.isVisible()) await sheet.getByRole('button', { name: '주소로 넣기', exact: true }).click();
+  await field.fill(address);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+}
 
 const orphan = {
   filename: 'cleanup-old-unused.webp', url: '/uploads/cleanup-old-unused.webp',
@@ -35,10 +54,8 @@ test('image cleanup protects current and recovery drafts and requires explicit s
   });
   await page.goto('/admin?section=posts');
   await page.getByPlaceholder('제목을 입력하세요').fill('이미지를 정리하는 중인 초안');
-  const inspector = page.locator('#post-inspector-panel');
-  await expect(inspector).toBeVisible();
-  await inspector.getByPlaceholder('https://...', { exact: true }).first().fill('/uploads/current-cover.webp');
-  await inspector.getByRole('button', { name: '이미지 정리', exact: true }).click();
+  await setCoverByAddress(page, '/uploads/current-cover.webp');
+  const inspector = await openImageCleanup(page);
   await inspector.getByRole('button', { name: '미사용 이미지 확인', exact: true }).click();
   await expect.poll(() => scanned.length).toBe(1);
   expect(scanned[0]).toEqual(expect.arrayContaining(['current-cover.webp', 'recovery-photo.webp']));
@@ -49,7 +66,7 @@ test('image cleanup protects current and recovery drafts and requires explicit s
   await checkbox.check();
 
   // Protection is collected again at deletion, not frozen at the scan time.
-  await inspector.getByPlaceholder('https://...', { exact: true }).first().fill('/uploads/newer-cover.webp');
+  await setCoverByAddress(page, '/uploads/newer-cover.webp');
   page.on('dialog', dialog => { void dialog.accept(); });
   await remove.click();
   await expect.poll(() => deleted.length).toBe(1);
@@ -65,8 +82,7 @@ test('image cleanup fails closed when browser recovery storage cannot be checked
   });
   expect(login.ok()).toBe(true);
   await page.goto('/admin?section=posts');
-  const inspector = page.locator('#post-inspector-panel');
-  await inspector.getByRole('button', { name: '이미지 정리', exact: true }).click();
+  const inspector = await openImageCleanup(page);
   await page.evaluate(() => {
     Object.defineProperty(window, 'localStorage', {
       configurable: true,

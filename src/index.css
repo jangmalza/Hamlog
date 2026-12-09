@@ -417,14 +417,32 @@ body::before {
       linear-gradient(180deg, var(--surface), var(--surface-muted));
   }
 
-  .admin-compact {
-    --admin-header-offset: 59px;
-    --admin-post-command-offset: 48px;
+  /* The publish sheet rises from the bottom edge, where the button that opens it sits. */
+  @media (prefers-reduced-motion: no-preference) {
+    .publish-sheet {
+      animation: publish-sheet-rise 180ms ease-out;
+    }
   }
 
-  @media (max-width: 1023px) {
+  @keyframes publish-sheet-rise {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+
+  .admin-compact {
+    --admin-header-offset: 59px;
+    /* Writing screen: the tool row under the header and the bar pinned to the
+       bottom. Both are measured at runtime; these are the one-line heights. */
+    --admin-post-command-offset: 37px;
+    --admin-post-action-offset: 49px;
+  }
+
+  @media (max-width: 767px) {
     .admin-compact {
-      --admin-post-command-offset: 86px;
+      --admin-post-command-offset: 78px;
+      --admin-post-action-offset: 57px;
     }
   }
 

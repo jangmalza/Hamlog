@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Check } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown } from 'lucide-react';
 import type { PostStatus } from '../../../data/blogData';
 import type { PostDraft } from '../../../types/admin';
 import type { CategoryTreeResult } from '../../../utils/categoryTree';
@@ -7,8 +7,10 @@ import { DEFAULT_CATEGORY } from '../../../utils/category';
 import { slugify } from '../../../utils/slugify';
 import {
   auditPostQuality,
+  getEffectiveSeoMetadata,
   SEO_DESCRIPTION_MAX_LENGTH,
-  SEO_DESCRIPTION_MIN_LENGTH
+  SEO_DESCRIPTION_MIN_LENGTH,
+  SEO_TITLE_MAX_LENGTH
 } from '../../../utils/postQuality';
 import CategoryPicker from '../category/CategoryPicker';
 
@@ -60,6 +62,9 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const errorRef = React.useRef<HTMLParagraphElement>(null);
+  const coverUrlInputRef = React.useRef<HTMLInputElement>(null);
+  const [coverUrlOpen, setCoverUrlOpen] = React.useState(false);
+  const [seoOpen, setSeoOpen] = React.useState(false);
   const qualityAudit = React.useMemo(() => (
     open
       ? auditPostQuality(draft, status, { slugTaken })
@@ -118,6 +123,16 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
     if (open && error) errorRef.current?.focus({ preventScroll: true });
   }, [error, open]);
 
+  React.useEffect(() => {
+    if (open) return;
+    setCoverUrlOpen(false);
+    setSeoOpen(false);
+  }, [open]);
+
+  React.useEffect(() => {
+    if (coverUrlOpen) coverUrlInputRef.current?.focus();
+  }, [coverUrlOpen]);
+
   if (!open) return null;
 
   const isPrivate = status === 'draft';
@@ -134,6 +149,16 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
     : summaryLength > SEO_DESCRIPTION_MAX_LENGTH
       ? '글 목록 요약으로 쓰기에는 깁니다.'
       : '글 목록 요약으로 사용됩니다.';
+  const effectiveSeo = getEffectiveSeoMetadata(draft);
+  const seoTitleLength = effectiveSeo.titleLength;
+  const seoTitleNeedsWork = seoTitleLength > SEO_TITLE_MAX_LENGTH;
+  const seoDescriptionLength = effectiveSeo.descriptionLength;
+  const seoDescriptionNeedsWork = seoDescriptionLength < SEO_DESCRIPTION_MIN_LENGTH
+    || seoDescriptionLength > SEO_DESCRIPTION_MAX_LENGTH;
+  const seoCustomized = [draft.seoTitle, draft.seoDescription, draft.seoOgImage, draft.seoCanonicalUrl, draft.seoKeywords]
+    .some(value => value.trim());
+  const seoFieldClass = 'w-full rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--accent)]';
+  const seoLabelClass = 'text-[11px] font-semibold text-[var(--text-muted)]';
   const confirmLabel = saving
     ? '저장 중...'
     : isPrivate
@@ -144,7 +169,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/20 px-2 sm:items-center sm:px-4 sm:py-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/20 px-2 sm:px-4"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -155,7 +180,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
         aria-modal="true"
         aria-labelledby="publish-dialog-title"
         tabIndex={-1}
-        className="flex max-h-[100dvh] w-full max-w-[820px] flex-col overflow-hidden border border-[color:var(--border)] bg-[var(--surface)] sm:max-h-[calc(100dvh-3rem)]"
+        className="publish-sheet flex max-h-[100dvh] w-full max-w-[820px] flex-col overflow-hidden rounded-t-xl border border-b-0 border-[color:var(--border)] bg-[var(--surface)] outline-none sm:max-h-[calc(100dvh-3rem)]"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[color:var(--border)] px-4 py-3 sm:px-6 sm:py-4">
           <h2 id="publish-dialog-title" className="text-sm font-semibold text-[var(--text)]">발행 설정</h2>
@@ -363,7 +388,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center py-3 text-sm">
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
                 <span className="font-semibold text-[var(--text-muted)]">옵션</span>
                 <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
                   <label className="inline-flex items-center gap-1.5">
@@ -375,6 +400,106 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                     인기글
                   </label>
                 </div>
+              </div>
+
+              <div className="py-1 text-sm">
+                <button
+                  type="button"
+                  onClick={() => setSeoOpen(current => !current)}
+                  aria-expanded={seoOpen}
+                  aria-controls="publish-seo-fields"
+                  className="flex min-h-11 w-full items-center gap-3 text-left"
+                >
+                  <span className="font-semibold text-[var(--text-muted)]">검색 노출</span>
+                  <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-muted)]">
+                    {seoCustomized ? '직접 설정함' : '제목·설명·대표 주소 (비워 두면 글 내용을 사용)'}
+                  </span>
+                  <ChevronDown size={15} aria-hidden="true" className={`shrink-0 text-[var(--text-muted)] transition-transform ${seoOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {seoOpen && (
+                  <div id="publish-seo-fields" className="space-y-3 pb-3 pt-1">
+                    <div className="space-y-1">
+                      <label htmlFor="publish-seo-title" className={seoLabelClass}>SEO 제목</label>
+                      <input
+                        id="publish-seo-title"
+                        value={draft.seoTitle}
+                        onChange={event => onUpdateDraft({ seoTitle: event.target.value })}
+                        placeholder="검색 결과 제목"
+                        aria-describedby="seo-title-guidance"
+                        className={seoFieldClass}
+                      />
+                      <p
+                        id="seo-title-guidance"
+                        className={`flex justify-between gap-3 text-[11px] ${seoTitleNeedsWork ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}
+                      >
+                        <span>{seoTitleNeedsWork
+                          ? `${SEO_TITLE_MAX_LENGTH}자 이내를 권장합니다.`
+                          : draft.seoTitle.trim()
+                            ? '검색 전용 제목을 사용합니다.'
+                            : '비워두면 글 제목을 사용합니다.'}</span>
+                        <span>{seoTitleLength}자</span>
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="publish-seo-description" className={seoLabelClass}>설명</label>
+                      <textarea
+                        id="publish-seo-description"
+                        value={draft.seoDescription}
+                        onChange={event => onUpdateDraft({ seoDescription: event.target.value })}
+                        rows={3}
+                        placeholder="검색자가 글의 답과 범위를 이해할 수 있는 구체적인 1~2문장"
+                        aria-describedby="seo-description-guidance"
+                        className={seoFieldClass}
+                      />
+                      <p
+                        id="seo-description-guidance"
+                        className={`flex justify-between gap-3 text-[11px] ${seoDescriptionNeedsWork ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}
+                      >
+                        <span>
+                          {seoDescriptionLength > SEO_DESCRIPTION_MAX_LENGTH
+                            ? `${SEO_DESCRIPTION_MAX_LENGTH}자 이내를 권장합니다.`
+                            : draft.seoDescription.trim()
+                              ? (seoDescriptionNeedsWork ? '조금 더 구체적인 설명을 권장합니다.' : '검색 전용 설명을 사용합니다.')
+                              : (seoDescriptionNeedsWork ? '대체할 글 요약도 더 구체적으로 작성해 주세요.' : '비워두면 글 요약을 사용합니다.')}
+                        </span>
+                        <span>{seoDescriptionLength}자</span>
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="publish-seo-og-image" className={seoLabelClass}>OG 이미지</label>
+                      <input
+                        id="publish-seo-og-image"
+                        value={draft.seoOgImage}
+                        onChange={event => onUpdateDraft({ seoOgImage: event.target.value })}
+                        placeholder="https://..."
+                        className={seoFieldClass}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="publish-seo-canonical" className={seoLabelClass}>Canonical URL</label>
+                      <input
+                        id="publish-seo-canonical"
+                        value={draft.seoCanonicalUrl}
+                        onChange={event => onUpdateDraft({ seoCanonicalUrl: event.target.value })}
+                        placeholder="https://example.com/posts/slug"
+                        className={seoFieldClass}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="publish-seo-keywords" className={seoLabelClass}>키워드 (선택)</label>
+                      <input
+                        id="publish-seo-keywords"
+                        value={draft.seoKeywords}
+                        onChange={event => onUpdateDraft({ seoKeywords: event.target.value })}
+                        placeholder="react, vite, cms"
+                        className={seoFieldClass}
+                      />
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        필수 항목이 아니며 글 태그와 중복될 수 있습니다.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -406,6 +531,40 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                   event.target.value = '';
                 }}
               />
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                <button
+                  type="button"
+                  onClick={() => setCoverUrlOpen(current => !current)}
+                  aria-expanded={coverUrlOpen}
+                  aria-controls="publish-cover-url"
+                  className="underline decoration-[color:var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text)]"
+                >
+                  주소로 넣기
+                </button>
+                {draft.cover && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateDraft({ cover: '' });
+                      setCoverUrlOpen(false);
+                    }}
+                    className="underline decoration-[color:var(--border-strong)] underline-offset-4 transition-colors hover:text-red-500 dark:hover:text-red-300"
+                  >
+                    대표 이미지 지우기
+                  </button>
+                )}
+              </div>
+              {coverUrlOpen && (
+                <input
+                  id="publish-cover-url"
+                  ref={coverUrlInputRef}
+                  value={draft.cover}
+                  onChange={event => onUpdateDraft({ cover: event.target.value })}
+                  placeholder="https://..."
+                  aria-label="대표 이미지 주소"
+                  className="mt-2 w-full rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text)] outline-none transition focus:border-[color:var(--accent)]"
+                />
+              )}
             </div>
           </div>
         </div>

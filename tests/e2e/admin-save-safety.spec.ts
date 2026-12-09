@@ -34,6 +34,7 @@ test('undo and redo cannot cross from one post into another or into a new draft'
   await expect(editor).toHaveText(`${first.title} 본문`);
   await editor.fill('A에서 작성한 수정');
   await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '글 목록', exact: true }).click();
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#admin-post-list-panel').getByText(second.title, { exact: true }).click();
   await expect(editor).toHaveText(`${second.title} 본문`);
@@ -51,7 +52,8 @@ test('undo and redo cannot cross from one post into another or into a new draft'
   await expect(editor).toHaveText('B에서 작성한 수정');
 
   page.once('dialog', dialog => dialog.accept());
-  await page.getByTestId('post-command-bar').getByRole('button', { name: '새 글 작성' }).click();
+  await page.getByRole('button', { name: '글 메뉴 열기', exact: true }).click();
+  await page.getByRole('button', { name: '새 글 작성', exact: true }).click();
   await expect(editor).toHaveText('');
   await editor.press('Control+z');
   await editor.press('Control+Shift+z');
@@ -250,6 +252,8 @@ test('deletion is single-flight and returns the editor to a new draft', async ({
   await page.goto(`/admin?section=posts&post=${post.id}`);
   await expect(page.getByPlaceholder('제목을 입력하세요')).toHaveValue(post.title);
   page.on('dialog', dialog => { void dialog.accept(); });
+  const postMenu = page.getByRole('button', { name: '글 메뉴 열기', exact: true });
+  await postMenu.click();
   await page.evaluate(() => {
     const button = document.querySelector<HTMLButtonElement>('button[aria-label="글 삭제"]');
     if (!button) throw new Error('Delete control not found');
@@ -257,6 +261,7 @@ test('deletion is single-flight and returns the editor to a new draft', async ({
     button.click();
   });
   await expect.poll(() => deletes).toBe(1);
+  await postMenu.click();
   await expect(page.getByRole('button', { name: '글 삭제', exact: true })).toBeDisabled();
   release();
   await expect(page).not.toHaveURL(/post=save-safety-delete/);
