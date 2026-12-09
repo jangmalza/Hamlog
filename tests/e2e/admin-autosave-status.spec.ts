@@ -243,10 +243,105 @@ for (const scenario of ['pagehide', 'debounce', 'baseline-cleanup'] as const) {
     expect(await readRaw()).toBe(externalRaw);
     expect(api.writes).toBe(0);
 
-    // Only the explicit recovery choice applies the other tab's content.
+    // Only the explicit recovery choice applies the other tab's content, and it
+    // must be confirmed when this tab still holds input that it would replace.
+    const confirmations: string[] = [];
+    page.on('dialog', dialog => {
+      confirmations.push(dialog.message());
+      void dialog.accept();
+    });
     await restore.click();
     await expect(title).toHaveValue(externalDraft.title);
     await expect(page.locator('.ProseMirror')).toHaveText('다른 탭에서 보관한 복구 본문');
+    expect(confirmations).toHaveLength(scenario === 'baseline-cleanup' ? 0 : 1);
     expect(api.writes).toBe(0);
   });
 }
+
+async function openWithRecoveryCopy(page: Page, id: string) {
+  const post = fixturePost(id, '서버에 있는 제목');
+  const api = await mockPosts(page, [post]);
+  const recovery = { title: '임시 저장본의 제목', contentHtml: '<p>임시 저장본의 본문</p>', contentJson: documentFor('임시 저장본의 본문') };
+  const raw = JSON.stringify({ draft: recovery, updatedAt: '2026-09-12T03:00:00.000Z' });
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: `hamlog_draft_${post.id}`, value: raw });
+  await openEditor(page, post);
+  await expect(page.getByTestId('browser-save-status')).toHaveText('브라우저 복구본 확인 필요');
+  const bar = page.getByTestId('post-command-bar');
+  return {
+    post, api, recovery, raw, bar,
+    title: page.getByPlaceholder('제목을 입력하세요'),
+    restore: bar.getByRole('button', { name: '복구', exact: true }),
+    readRaw: () => page.evaluate(key => localStorage.getItem(`hamlog_draft_${key}`), post.id)
+  };
+}
+
+test('restoring a recovery copy asks before replacing input typed while the prompt was open', async ({ page }) => {
+  const { api, recovery, raw, bar, title, restore, readRaw } = await openWithRecoveryCopy(page, 'autosave-restore-confirm');
+  await title.fill('복구 선택 전에 입력한 제목');
+  // This input is neither kept in the browser nor saved to the server yet.
+  await expect(bar.getByText('입력 내용 미보관', { exact: true })).toBeVisible();
+
+  const dialogs: string[] = [];
+  let accept = false;
+  page.on('dialog', dialog => {
+    dialogs.push(dialog.message());
+    void (accept ? dialog.accept() : dialog.dismiss());
+  });
+
+  // Declining keeps both the typed input and the untouched recovery copy.
+  await restore.click();
+  await expect.poll(() => dialogs.length).toBe(1);
+  expect(dialogs[0]).toContain('지금 입력한 내용');
+  await expect(title).toHaveValue('복구 선택 전에 입력한 제목');
+  await expect(restore).toBeVisible();
+  expect(await readRaw()).toBe(raw);
+
+  accept = true;
+  await restore.click();
+  await expect.poll(() => dialogs.length).toBe(2);
+  await expect(title).toHaveValue(recovery.title);
+  await expect(page.locator('.ProseMirror')).toHaveText('임시 저장본의 본문');
+  expect(api.writes).toBe(0);
+});
+
+test('restoring a recovery copy needs no confirmation when nothing was typed since', async ({ page }) => {
+  const { api, recovery, title, restore } = await openWithRecoveryCopy(page, 'autosave-restore-direct');
+  const dialogs: string[] = [];
+  page.on('dialog', dialog => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await restore.click();
+  await expect(title).toHaveValue(recovery.title);
+  await expect(page.locator('.ProseMirror')).toHaveText('임시 저장본의 본문');
+  expect(dialogs).toEqual([]);
+  expect(api.writes).toBe(0);
+});
+
+test('only the recovery prompt notice doubles as a restore control', async ({ page }) => {
+  const { api, recovery, bar, title, restore } = await openWithRecoveryCopy(page, 'autosave-notice-control');
+  const dialogs: string[] = [];
+  page.on('dialog', dialog => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await expect(bar.getByRole('button', { name: '임시 저장본이 있습니다. 복구 또는 삭제를 선택하세요.', exact: true })).toBeVisible();
+
+  // A blocked save explains what to do. Clicking that explanation must not restore.
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true })));
+  const blocked = '브라우저 임시 저장본을 먼저 복구하거나 삭제해 주세요.';
+  await expect(bar.getByText(blocked, { exact: true })).toBeVisible();
+  await expect(bar.getByRole('button', { name: blocked, exact: true })).toHaveCount(0);
+  await bar.getByText(blocked, { exact: true }).click();
+  await expect(title).toHaveValue('서버에 있는 제목');
+  await expect(restore).toBeVisible();
+
+  // Neither is the confirmation shown after a restore.
+  await restore.click();
+  await expect(title).toHaveValue(recovery.title);
+  const restored = '임시 저장된 내용을 복구했습니다.';
+  await expect(bar.getByText(restored, { exact: true })).toBeVisible();
+  await expect(bar.getByRole('button', { name: restored, exact: true })).toHaveCount(0);
+  expect(dialogs).toEqual([]);
+  expect(api.writes).toBe(0);
+});

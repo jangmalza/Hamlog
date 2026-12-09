@@ -101,6 +101,14 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
               저장되지 않은 변경
             </span>
           )}
+          {isDirty && hasRestorableDraft && (
+            <span
+              className="rounded-full bg-red-50 dark:bg-red-400/10 px-2 py-0.5 font-medium text-red-700 dark:text-red-300"
+              title="임시 저장본을 복구하거나 삭제하기 전에는 지금 입력한 내용이 브라우저와 서버 어디에도 보관되지 않습니다."
+            >
+              입력 내용 미보관
+            </span>
+          )}
           <details onBlur={event => {
             if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
           }} onKeyDown={event => {
@@ -116,6 +124,9 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
             <div className="absolute left-0 top-full z-50 mt-1 w-[min(280px,calc(100vw-5rem))] space-y-2 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-3 text-xs leading-5 shadow-lg">
               <p data-testid="browser-save-status">{browserStatusLabels[browserSaveStatus]}</p>
               <p data-testid="server-save-status">{saving ? '서버 저장 중…' : serverSavedAt ? `서버 저장 · ${formatSavedAt(serverSavedAt)}` : '서버 미저장'}</p>
+              {isDirty && hasRestorableDraft && (
+                <p className="text-red-600 dark:text-red-300">임시 저장본을 복구하거나 삭제하기 전에는 지금 입력한 내용이 브라우저와 서버 어디에도 보관되지 않습니다.</p>
+              )}
               <p>브라우저 임시본은 이 기기에만 보관됩니다. 다른 기기에서 이어 쓰려면 서버에 저장하세요. 시각은 한국 시간입니다.</p>
             </div>
           </details>

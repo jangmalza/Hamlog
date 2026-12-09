@@ -26,6 +26,15 @@ interface AutosavePayload {
     baseUpdatedAt?: string;
 }
 
+const RECOVERY_PROMPT_NOTICE = '임시 저장본이 있습니다. 복구 또는 삭제를 선택하세요.';
+const RECOVERY_AFTER_SAVE_NOTICE = '서버 저장은 완료했습니다. 다른 브라우저 임시 저장본을 발견해 덮어쓰지 않았습니다. 복구 또는 삭제를 선택해 주세요.';
+const RESTORE_OVERWRITE_CONFIRM = '임시 저장본을 복구하면 지금 입력한 내용이 사라집니다. 지금 입력한 내용은 브라우저와 서버 어디에도 보관되어 있지 않습니다. 임시 저장본으로 바꿀까요?';
+
+// Only these notices ask for the restore/delete choice. Other notices merely
+// mention recovery and must never act as a restore control.
+export const isRecoveryPromptNotice = (notice: string) =>
+    notice === RECOVERY_PROMPT_NOTICE || notice === RECOVERY_AFTER_SAVE_NOTICE;
+
 const normalizeStoredDraft = (
     candidate: Partial<PostDraft>,
     fallback: PostDraft
@@ -168,7 +177,7 @@ export const useAutosave = ({
         if (latest.current.key === key) {
             setAutosaveUpdatedAt(parseAutosavePayload(raw)?.updatedAt ?? new Date().toISOString());
             setBrowserSaveStatus('blocked');
-            setNotice('임시 저장본이 있습니다. 복구 또는 삭제를 선택하세요.');
+            setNotice(RECOVERY_PROMPT_NOTICE);
         }
         return true;
     }, [setNotice]);
@@ -264,7 +273,7 @@ export const useAutosave = ({
             blockedKeys.current.add(autosaveKey);
             setAutosaveUpdatedAt(payload.updatedAt);
             setBrowserSaveStatus('blocked');
-            setNotice('임시 저장본이 있습니다. 복구 또는 삭제를 선택하세요.');
+            setNotice(RECOVERY_PROMPT_NOTICE);
         } else {
             setAutosaveUpdatedAt(null);
         }
@@ -333,7 +342,7 @@ export const useAutosave = ({
             && (blockedKeys.current.has(savedKey) || hasStorageConflict(savedKey));
         if (previousConflict || savedConflict) {
             migrated.current = null;
-            setNotice('서버 저장은 완료했습니다. 다른 브라우저 임시 저장본을 발견해 덮어쓰지 않았습니다. 복구 또는 삭제를 선택해 주세요.');
+            setNotice(RECOVERY_AFTER_SAVE_NOTICE);
             return;
         }
         blockedKeys.current.delete(previousKey);
@@ -386,16 +395,31 @@ export const useAutosave = ({
         if (!saved) return;
 
         const payload = parseAutosavePayload(saved);
-        if (payload) {
-            observed.current.set(autosaveKey, saved);
-            blockedKeys.current.delete(autosaveKey);
-            restoreDraftBaseUpdatedAt(payload.baseUpdatedAt);
-            setDraft(normalizeStoredDraft(payload.draft, onLoadDraft()));
-            setAutosaveUpdatedAt(null);
-            setNotice('임시 저장된 내용을 복구했습니다.');
-        } else {
+        if (!payload) {
             setNotice('복구에 실패했습니다.');
+            return;
         }
+
+        const serverDraft = onLoadDraft();
+        const restored = normalizeStoredDraft(payload.draft, serverDraft);
+        // While the recovery choice is pending, local autosave is paused for this
+        // key and server saves are blocked, so input typed since then exists only
+        // in the editor. Replacing it must be an explicit decision.
+        const current = latest.current;
+        const wouldLoseInput = current.key === autosaveKey
+            && isDraftDifferent(current.draft, serverDraft)
+            && isDraftDifferent(current.draft, restored);
+        if (wouldLoseInput && !window.confirm(RESTORE_OVERWRITE_CONFIRM)) {
+            setNotice('복구를 취소했습니다. 지금 입력한 내용은 편집기에 그대로 있습니다.');
+            return;
+        }
+
+        observed.current.set(autosaveKey, saved);
+        blockedKeys.current.delete(autosaveKey);
+        restoreDraftBaseUpdatedAt(payload.baseUpdatedAt);
+        setDraft(restored);
+        setAutosaveUpdatedAt(null);
+        setNotice('임시 저장된 내용을 복구했습니다.');
     }, [autosaveKey, onLoadDraft, restoreDraftBaseUpdatedAt, setDraft, setNotice]);
 
     const discardAutosave = useCallback(() => {

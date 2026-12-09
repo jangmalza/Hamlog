@@ -8,7 +8,7 @@ import { uploadLocalImage } from '../../api/uploadApi';
 import type { Post } from '../../data/blogData';
 import type { CategoryTreeResult } from '../../utils/categoryTree';
 import { usePostForm, toDraft } from '../../hooks/usePostForm';
-import { useAutosave } from '../../hooks/useAutosave';
+import { isRecoveryPromptNotice, useAutosave } from '../../hooks/useAutosave';
 import { usePostPersistence } from '../../hooks/usePostPersistence';
 import { usePostRevisions } from '../../hooks/usePostRevisions';
 import { usePostEditorShortcuts } from '../../hooks/usePostEditorShortcuts';
@@ -434,7 +434,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
             isDirty,
             revisionsLoading,
             restoringRevisionId,
-            onNoticeClick: notice.includes('복구') ? handleRestoreAutosave : undefined,
+            onNoticeClick: hasRestorableDraft && isRecoveryPromptNotice(notice) ? handleRestoreAutosave : undefined,
             hasRestorableDraft,
             autosaveUpdatedAt,
             browserSaveStatus,
