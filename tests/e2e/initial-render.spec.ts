@@ -258,3 +258,65 @@ test('production post keeps the prerendered article until the post page is ready
     expect(removed.status()).toBe(204);
   }
 });
+
+test('production post stays readable when the post page bundle cannot be loaded', async ({ page, request }) => {
+  const login = await request.post(`${backendOrigin}/api/auth/login`, {
+    data: { password: process.env.ADMIN_PASSWORD ?? 'e2e-password' }
+  });
+  expect(login.ok()).toBe(true);
+  const cookie = login.headers()['set-cookie']?.split(';', 1)[0] ?? '';
+  const slug = `bundle-failure-${Date.now()}`;
+  const created = await request.post(`${backendOrigin}/api/posts`, {
+    headers: { Cookie: cookie, Origin: backendOrigin },
+    data: {
+      slug, title: slug, summary: '글 화면 묶음을 받지 못해도 본문을 읽을 수 있는지 확인합니다.',
+      category: '미분류', tags: [], status: 'published', publishedAt: '2026-01-01', sections: [],
+      contentHtml: `<h2>첫 절</h2>${Array.from({ length: 40 }, (_, index) => `<p>서버가 미리 그린 본문 ${index + 1}번째 문단입니다.</p>`).join('')}`
+    }
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json() as { id: string };
+
+  let documentLoads = 0;
+  page.on('request', pageRequest => {
+    if (pageRequest.isNavigationRequest() && pageRequest.frame() === page.mainFrame()) documentLoads += 1;
+  });
+  // As after a deploy that removed the bundle this tab was built against.
+  let bundleMissing = true;
+  await page.route(/\/assets\/PostPage-[^/]+\.js(?:\?.*)?$/, route => (bundleMissing
+    ? route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' })
+    : route.continue()));
+
+  try {
+    await page.goto(`${backendOrigin}/posts/${slug}`);
+    const notice = page.getByTestId('load-failure');
+    await expect(notice).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(documentLoads).toBe(2);
+
+    // The server-rendered article is still there to read, and the notice does not replace it.
+    const prerendered = page.locator('[data-prerendered="post"]');
+    await expect(prerendered.getByRole('heading', { level: 1, name: slug })).toBeVisible();
+    await expect(prerendered.getByText('서버가 미리 그린 본문 1번째 문단입니다.')).toBeInViewport();
+    await expect(page.getByText('Unexpected Application Error')).toHaveCount(0);
+
+    // The notice stays on screen while reading, yet the end of the page scrolls clear of it.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(prerendered.getByText('서버가 미리 그린 본문 40번째 문단입니다.')).toBeInViewport();
+    await expect(notice).toBeInViewport();
+    const noticeBox = await notice.boundingBox();
+    const pageBox = await prerendered.boundingBox();
+    expect(noticeBox && pageBox && pageBox.y + pageBox.height <= noticeBox.y + 1).toBe(true);
+
+    bundleMissing = false;
+    await notice.getByRole('button', { name: '새로고침' }).click();
+    await expect(page.locator('[data-prerendered]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: slug })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    const removed = await request.delete(`${backendOrigin}/api/posts/${id}`, {
+      headers: { Cookie: cookie, Origin: backendOrigin }
+    });
+    expect(removed.status()).toBe(204);
+  }
+});

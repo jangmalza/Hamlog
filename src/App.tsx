@@ -8,10 +8,12 @@ import HomePage from './pages/HomePage';
 import PublicAnalyticsTracker from './components/analytics/PublicAnalyticsTracker';
 import { useRobots, useSeo } from './hooks/useSeo';
 import { useSchema } from './hooks/useSchema';
-import { lazyWithRetry } from './utils/lazyWithRetry';
+import ErrorBoundary from './components/ErrorBoundary';
+import LoadFailure from './components/LoadFailure';
+import { isBundleLoadError, lazyWithRetry } from './utils/lazyWithRetry';
 
-const PostPage = lazyWithRetry(() => import('./pages/PostPage'));
-const AdminPage = lazyWithRetry(() => import('./pages/AdminPage'));
+const PostPage = lazyWithRetry('PostPage', () => import('./pages/PostPage'));
+const AdminPage = lazyWithRetry('AdminPage', () => import('./pages/AdminPage'));
 
 const LoadingFallback = () => (
   <div className="flex h-screen items-center justify-center bg-[var(--bg)]">
@@ -24,6 +26,15 @@ const PublicRouteFallback = () => (
   <RouteFallback>
     <LoadingFallback />
   </RouteFallback>
+);
+
+const bundleLoadFallback = (error: Error) => (isBundleLoadError(error) ? <LoadFailure /> : null);
+
+// A lazy page whose bundle cannot be downloaded shows a retry screen in its place.
+const LazyRoute = ({ fallback, children }: { fallback: ReactNode; children: ReactNode }) => (
+  <ErrorBoundary fallback={bundleLoadFallback}>
+    <Suspense fallback={fallback}>{children}</Suspense>
+  </ErrorBoundary>
 );
 
 const NoIndexRoute = ({ children }: { children: ReactNode }) => {
@@ -82,10 +93,10 @@ const router = createBrowserRouter([
     path: '/posts/:slug',
     element: (
       <PublicAnalyticsTracker>
-        <Suspense fallback={<PublicRouteFallback />}>
+        <LazyRoute fallback={<PublicRouteFallback />}>
           <PostPage />
           <PrerenderHandoff />
-        </Suspense>
+        </LazyRoute>
       </PublicAnalyticsTracker>
     )
   },
@@ -93,10 +104,10 @@ const router = createBrowserRouter([
     path: '/p/:slug',
     element: (
       <PublicAnalyticsTracker>
-        <Suspense fallback={<PublicRouteFallback />}>
+        <LazyRoute fallback={<PublicRouteFallback />}>
           <PostPage />
           <PrerenderHandoff />
-        </Suspense>
+        </LazyRoute>
       </PublicAnalyticsTracker>
     )
   },
@@ -105,9 +116,9 @@ const router = createBrowserRouter([
     element: (
       <NoIndexRoute>
         <AdminGuard>
-          <Suspense fallback={<LoadingFallback />}>
+          <LazyRoute fallback={<LoadingFallback />}>
             <AdminPage />
-          </Suspense>
+          </LazyRoute>
         </AdminGuard>
       </NoIndexRoute>
     )

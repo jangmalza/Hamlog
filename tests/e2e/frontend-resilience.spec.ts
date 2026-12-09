@@ -237,3 +237,70 @@ test('an old comment response cannot replace comments after opening another post
   await expect(page.getByText('예전 글의 댓글', { exact: true })).toHaveCount(0);
   await expect(page.getByText('새 글의 댓글', { exact: true })).toBeVisible();
 });
+
+// Counts full page loads, including automatic and manual reloads.
+const countDocumentLoads = (page: Page) => {
+  const loads = { count: 0 };
+  page.on('request', request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) loads.count += 1;
+  });
+  return loads;
+};
+
+test('a page bundle that cannot be loaded reloads once and then offers a manual retry', async ({ page }) => {
+  const post = postFor('bundle-failure');
+  await mockApplication(page, [post]);
+  const loads = countDocumentLoads(page);
+  let blocked = true;
+  await page.route(/\/src\/pages\/PostPage\.tsx(?:\?.*)?$/, route => (blocked ? route.abort() : route.continue()));
+
+  await page.goto(`/posts/${post.slug}`);
+  const failure = page.getByTestId('load-failure');
+  await expect(failure.getByRole('heading', { name: '화면을 불러오지 못했습니다' })).toBeVisible();
+  // One automatic reload in case a deploy replaced the bundle, but never a reload loop.
+  await page.waitForTimeout(1_500);
+  expect(loads.count).toBe(2);
+  await expect(failure).toBeVisible();
+  await expect(page.getByText('Unexpected Application Error')).toHaveCount(0);
+
+  // A manual retry that fails again shows the same screen without reloading by itself.
+  await failure.getByRole('button', { name: '새로고침' }).click();
+  await expect.poll(() => loads.count).toBe(3);
+  await expect(failure).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(loads.count).toBe(3);
+
+  // Once the bundle loads the page works, and a later failure may reload once again.
+  blocked = false;
+  await failure.getByRole('button', { name: '새로고침' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: post.title })).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(loads.count).toBe(4);
+
+  blocked = true;
+  await page.reload();
+  await expect(failure).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(loads.count).toBe(6);
+});
+
+test('an editor bundle that cannot be loaded leaves the rest of the admin page usable', async ({ page }) => {
+  const post = postFor('editor-bundle-failure', { status: 'draft' });
+  await mockApplication(page, [post]);
+  const loads = countDocumentLoads(page);
+  await page.route(/\/src\/components\/admin\/PostEditor\.tsx(?:\?.*)?$/, route => route.abort());
+
+  await page.goto(`/admin?section=posts&post=${post.id}`);
+  const failure = page.getByTestId('load-failure');
+  await expect(failure.getByText('편집기를 불러오지 못했습니다')).toBeVisible();
+  await page.waitForTimeout(1_500);
+  expect(loads.count).toBe(2);
+  await expect(page.getByText('Unexpected Application Error')).toHaveCount(0);
+
+  // Sections that do not need the editor bundle keep working.
+  const menu = page.getByRole('navigation', { name: '관리 메뉴' });
+  await menu.getByRole('button', { name: '카테고리', exact: true }).click();
+  await expect(menu.getByRole('button', { name: '카테고리', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(failure).toHaveCount(0);
+  expect(loads.count).toBe(2);
+});

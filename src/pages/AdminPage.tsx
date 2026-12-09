@@ -20,14 +20,20 @@ import type { Post } from '../data/blogData';
 import type { AdminSection } from '../types/admin';
 import { DEFAULT_CATEGORY } from '../utils/category';
 import { ADMIN_SECTIONS } from '../utils/adminSections';
-import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { isBundleLoadError, lazyWithRetry } from '../utils/lazyWithRetry';
 import * as authApi from '../api/authApi';
 import { useAnalyticsSummary } from '../hooks/useAnalyticsSummary';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import PostTrashDialog from '../components/admin/post/PostTrashDialog';
+import ErrorBoundary from '../components/ErrorBoundary';
+import LoadFailure from '../components/LoadFailure';
 import LoadingSpinner from '../components/LoadingSpinner';
 
-const PostEditor = lazyWithRetry(() => import('../components/admin/PostEditor'));
+const PostEditor = lazyWithRetry('PostEditor', () => import('../components/admin/PostEditor'));
+
+const editorLoadFallback = (error: Error) => (
+  isBundleLoadError(error) ? <LoadFailure layout="inline" title="편집기를 불러오지 못했습니다" /> : null
+);
 
 const AdminPage: React.FC = () => {
   const posts = usePostStore(state => state.posts);
@@ -381,33 +387,35 @@ const AdminPage: React.FC = () => {
                         </button>
                       </div>
                     )}
-                    <Suspense fallback={(
-                      <div role="status">
-                        <LoadingSpinner message="편집기를 불러오는 중..." />
-                      </div>
-                    )}>
-                      <PostEditor
-                        post={activePost}
-                        requestedPostId={activeId}
-                        onSaveSuccess={handleSaveSuccess}
-                        onDeleteSuccess={handleDeleteSuccess}
-                        categoryTree={categoryTree}
-                        onLoadCategories={loadCategories}
-                        onDirtyChange={setEditorDirty}
-                        postListOpen={postListVisible}
-                        focusMode={writingFocus}
-                        onToggleFocus={() => setWritingFocus(value => !value)}
-                        onTogglePostList={() => {
-                          setWritingFocus(false);
-                          if (isWideWorkspace) {
-                            setDesktopPostListOpen(open => writingFocus || !open);
-                          } else {
-                            setPostListVisibility(true);
-                          }
-                        }}
-                        onNewPost={handleNew}
-                      />
-                    </Suspense>
+                    <ErrorBoundary fallback={editorLoadFallback}>
+                      <Suspense fallback={(
+                        <div role="status">
+                          <LoadingSpinner message="편집기를 불러오는 중..." />
+                        </div>
+                      )}>
+                        <PostEditor
+                          post={activePost}
+                          requestedPostId={activeId}
+                          onSaveSuccess={handleSaveSuccess}
+                          onDeleteSuccess={handleDeleteSuccess}
+                          categoryTree={categoryTree}
+                          onLoadCategories={loadCategories}
+                          onDirtyChange={setEditorDirty}
+                          postListOpen={postListVisible}
+                          focusMode={writingFocus}
+                          onToggleFocus={() => setWritingFocus(value => !value)}
+                          onTogglePostList={() => {
+                            setWritingFocus(false);
+                            if (isWideWorkspace) {
+                              setDesktopPostListOpen(open => writingFocus || !open);
+                            } else {
+                              setPostListVisibility(true);
+                            }
+                          }}
+                          onNewPost={handleNew}
+                        />
+                      </Suspense>
+                    </ErrorBoundary>
                   </>
                 )}
               </div>

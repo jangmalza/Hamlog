@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 
 interface Props {
   children: ReactNode;
-  fallback?: ReactNode;
+  /** A node, or a function of the error; when it returns nothing the default screen is shown. */
+  fallback?: ReactNode | ((error: Error) => ReactNode);
 }
 
 interface State {
@@ -31,8 +32,12 @@ class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
+      const { fallback } = this.props;
+      const custom = typeof fallback === 'function'
+        ? (this.state.error ? fallback(this.state.error) : null)
+        : fallback;
+      if (custom) {
+        return custom;
       }
 
       return (
