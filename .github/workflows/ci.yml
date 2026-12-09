@@ -5,9 +5,10 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  # Every change reaches main through a PR, which runs the required `quality`
-  # check here. After a merge, docker-deploy.yml calls this workflow again on the
-  # merge commit before publishing the image.
+  # PRs into main run the required `quality` check here. A push to main (a merged
+  # PR or a direct push by a repository admin) does not start this workflow on
+  # its own: docker-deploy.yml calls it on the pushed commit and publishes the
+  # image only if it passes.
   pull_request:
     branches: [ main ]
   workflow_dispatch:

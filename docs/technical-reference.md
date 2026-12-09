@@ -304,11 +304,13 @@ Compose는 앱 실행 전에 마운트 권한을 제한적으로 준비합니다
 ## CI/CD (GitHub Actions)
 `.github/workflows/docker-deploy.yml`은 GitHub 호스티드 러너에서만 실행됩니다. 운영 서버에는
 GitHub runner가 없으며, 저장소의 어떤 워크플로나 PR도 운영 서버에서 명령을 실행할 수 없습니다.
-- 작업 브랜치는 `main` 하나입니다. `main` 대상 PR에서 `ci.yml`의 `quality`(의존성 감사·린트·서버 테스트·빌드·브라우저 테스트)와
+- 작업 브랜치는 `main` 하나입니다. 저장소 관리자는 `main`에 직접 push할 수 있고, 그 밖의 변경은 PR을 거칩니다.
+  `main` 대상 PR에서는 `ci.yml`의 `quality`(의존성 감사·린트·서버 테스트·빌드·브라우저 테스트)와
   `docker-deploy.yml`의 `build-and-push`(운영 이미지 빌드와 Docker 스모크 테스트)가 필수 검사로 실행됩니다.
 - CI는 E2E 실행 후 `.tmp/e2e/data`를 검사합니다. 데이터가 생성되지 않았거나 무결성 검사를 통과하지 못하면 CI가 실패합니다.
-- `main` 병합 후에는 배포 워크플로가 같은 CI를 병합 커밋에서 다시 실행하고, 이미지를 빌드·스모크 테스트한 뒤
-  GHCR에 `latest`와 `sha-<커밋>`으로 업로드합니다.
+- `main`에 push되면(PR 병합 또는 직접 push) 배포 워크플로가 같은 CI를 그 커밋에서 실행하고, 통과한 경우에만
+  이미지를 빌드·스모크 테스트한 뒤 GHCR에 `latest`와 `sha-<커밋>`으로 업로드합니다. 직접 push는 PR의 사전 검사를
+  거치지 않으므로, 이 단계가 운영 배포를 막는 검사입니다.
 - 작업은 `release-quality` → `build-and-push` → `publish` → `verify-release` 순서로 나뉩니다. 저장소·npm 코드를 실행하는
   작업은 읽기 권한만 가지며, GHCR 쓰기 권한(`packages: write`)은 저장소 코드를 실행하지 않고 커밋 SHA로 고정한 액션만 쓰는
   `publish`에만 있어 워크플로 안의 코드가 레지스트리 토큰을 얻을 수 없습니다. 다만 이미지에는 `npm ci`로 설치한 의존성이
