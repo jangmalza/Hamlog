@@ -18,8 +18,49 @@ test('production home defers the editor bundle until the authenticated editor op
   });
   expect(login.ok()).toBe(true);
   await page.goto(`${backendOrigin}/admin?section=posts`);
-  await expect(page.locator('.ProseMirror')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '글 본문', exact: true })).toBeEditable();
   expect(scripts.some(pathname => pathname.includes('/editor-vendor-'))).toBe(true);
+});
+
+test('production admin dashboard defers the editor until the post workspace opens', async ({ page }) => {
+  const editorScripts: string[] = [];
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname;
+    if (/^\/assets\/(?:PostEditor|editor-vendor)-[^/]+\.js$/.test(pathname)) editorScripts.push(pathname);
+  });
+
+  const login = await page.request.post(`${backendOrigin}/api/auth/login`, {
+    data: { password: process.env.ADMIN_PASSWORD ?? 'e2e-password' }
+  });
+  expect(login.ok()).toBe(true);
+  await page.goto(`${backendOrigin}/admin?section=dashboard`, { waitUntil: 'networkidle' });
+  await expect(page.getByText('전체 글', { exact: true })).toBeVisible();
+  expect(editorScripts).toEqual([]);
+
+  let releaseEditorBundle = () => {};
+  const editorBundleGate = new Promise<void>(resolve => {
+    releaseEditorBundle = resolve;
+  });
+  await page.route(/\/assets\/editor-vendor-[^/]+\.js$/, async route => {
+    await editorBundleGate;
+    await route.continue();
+  });
+
+  const menu = page.getByRole('navigation', { name: '관리 메뉴' });
+  try {
+    await menu.getByRole('button', { name: '글 관리', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: '편집기를 불러오는 중...' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: '대시보드', exact: true })).toBeEnabled();
+    await expect(page.locator('.ProseMirror')).toHaveCount(0);
+  } finally {
+    releaseEditorBundle();
+  }
+
+  await expect(page.locator('.ProseMirror')).toBeVisible();
+  expect(editorScripts).toEqual(expect.arrayContaining([
+    expect.stringMatching(/\/PostEditor-/),
+    expect.stringMatching(/\/editor-vendor-/)
+  ]));
 });
 
 test('production home keeps a styled shell until bootstrap hydration completes', async ({ page }) => {

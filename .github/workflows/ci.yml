@@ -1,16 +1,17 @@
 name: CI
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:
-  push:
-    branches: [ develop ]
-  # PRs into main run the same suite in docker-deploy.yml, so only develop PRs run here.
+  # Every change reaches main through a PR, which runs the required `quality`
+  # check here. After a merge, docker-deploy.yml calls this workflow again on the
+  # merge commit before publishing the image.
   pull_request:
-    branches: [ develop ]
+    branches: [ main ]
   workflow_dispatch:
+  workflow_call:
 
 jobs:
   quality:
@@ -42,9 +43,6 @@ jobs:
       - name: Test
         run: npm run test
 
-      - name: Verify data integrity
-        run: npm run verify:data
-
       - name: Build
         run: npm run build
 
@@ -53,6 +51,12 @@ jobs:
 
       - name: E2E Test
         run: npm run test:e2e
+
+      - name: Verify E2E data integrity
+        env:
+          HAMLOG_DATA_DIR: .tmp/e2e/data
+          HAMLOG_REQUIRE_DATA: 'true'
+        run: npm run verify:data
 
       - name: Upload Playwright artifacts
         if: failure()

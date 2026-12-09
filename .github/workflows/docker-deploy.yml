@@ -12,64 +12,20 @@ on:
     branches: [ main ]
 
 jobs:
-  # Runs repository and npm code, so it only gets a read-only token that is not
-  # written to .git/config. Nothing in this job can publish an image.
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  # PRs already run ci.yml (`quality`). After a merge the same suite runs again on
+  # the merge commit before anything is published.
+  release-quality:
+    if: github.event_name == 'push'
     permissions:
       contents: read
+    uses: ./.github/workflows/ci.yml
 
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=low
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Test
-        run: npm run test
-
-      - name: Verify data integrity
-        run: npm run verify:data
-
-      - name: Build
-        run: npm run build
-
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-
-      - name: E2E Test
-        run: npm run test:e2e
-
-      - name: Upload Playwright artifacts
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-artifacts-${{ github.run_attempt }}
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # Builds the production image and smoke-tests it, still without registry access.
-  # The build cache it writes lets the publish job reuse these exact layers.
-  image:
-    needs: test
+  # Required check for PRs into main (the main branch ruleset refers to this job
+  # name). It builds the production image and smoke-tests it without registry
+  # access; the build cache it writes lets the publish job reuse these exact layers.
+  build-and-push:
+    needs: release-quality
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.release-quality.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -104,11 +60,11 @@ jobs:
         run: bash scripts/smoke-docker.sh "hamlog-smoke:${{ github.sha }}"
 
   # The only job that can write to GHCR. It runs no repository or npm code on the
-  # runner: layers come from the image job's cache (a rebuild would run inside
-  # BuildKit, which never sees the registry login), and actions are pinned to
-  # commit SHAs so a moved tag cannot run with the write token.
+  # runner: layers come from the build-and-push job's cache (a rebuild would run
+  # inside BuildKit, which never sees the registry login), and actions are pinned
+  # to commit SHAs so a moved tag cannot run with the write token.
   publish:
-    needs: image
+    needs: build-and-push
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20

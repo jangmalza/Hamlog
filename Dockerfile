@@ -31,6 +31,7 @@ COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
+COPY --from=builder /app/scripts/verify-data.js ./scripts/verify-data.js
 
 # Keep application code root-owned and read-only to the runtime user, while
 # granting write access only to the persistent-data mount points.
@@ -50,4 +51,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 USER node
 
 # Run one foreground process; Docker is responsible for restart and signal handling.
-CMD ["node", "server/index.js"]
+CMD ["node", "server/index.js", "--verify-data"]

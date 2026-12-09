@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto';
 import { readPosts, writePosts } from '../models/postModel.js';
 import {
-    createPostRevision,
+    buildPostRevision,
     readPostRevisions
 } from '../models/revisionModel.js';
+import { savePostWithRevisions } from '../models/postSaveModel.js';
 import { createCategoryUnlocked } from './categoryService.js';
 import { normalizePostData } from '../utils/postHelpers.js';
 import { filterPublicPosts, findPublicPostBySlug, isPostPublicVisible, isPostTrashed, isPostDeletionPending } from '../utils/postVisibility.js';
@@ -26,6 +27,17 @@ const arePostsEquivalent = (left, right) => (
     serializeComparablePost(left) === serializeComparablePost(right)
 );
 
+async function saveRevisedPost(posts, index, post, revisions, event) {
+    const previous = posts[index];
+    const history = [...revisions];
+    if (!arePostsEquivalent(history[0]?.snapshot, previous)) {
+        history.unshift(buildPostRevision(previous, 'baseline'));
+    }
+    history.unshift(buildPostRevision(post, event));
+    posts[index] = post;
+    await savePostWithRevisions(posts, post.id, history, previous);
+}
+
 const toRevisionSummary = (revision) => ({
     id: revision.id,
     postId: revision.postId,
@@ -36,8 +48,10 @@ const toRevisionSummary = (revision) => ({
     status: revision.snapshot?.status ?? revision.status ?? 'draft'
 });
 
+const readPostsAndViews = () => Promise.all([readPosts(), readPostViews()]);
+
 const readPostsWithViews = async () => {
-    const [posts, views] = await Promise.all([readPosts(), readPostViews()]);
+    const [posts, views] = await readPostsAndViews();
     return applyPostViews(posts, views);
 };
 
@@ -71,7 +85,7 @@ export async function createPostService(rawData) {
         }
 
         // 2. Check Slug Uniqueness
-        const allPosts = await readPostsWithViews();
+        const allPosts = await readPosts();
         if (allPosts.some(post => postOwnsSlug(post, data.slug))) {
             return { success: false, error: '슬러그가 이미 존재합니다.', code: 'duplicate_slug' };
         }
@@ -87,8 +101,7 @@ export async function createPostService(rawData) {
         };
 
         const next = [newPost, ...allPosts];
-        await writePosts(next);
-        await createPostRevision(newPost, 'created');
+        await savePostWithRevisions(next, newPost.id, [buildPostRevision(newPost, 'created')]);
 
         return { success: true, data: newPost };
     });
@@ -151,14 +164,14 @@ export async function recordPostViewService(slug) {
 
 export async function updatePostService(id, rawData) {
     return runWithDataStoreLock(async () => {
-        const allPosts = await readPostsWithViews();
+        const [allPosts, views] = await readPostsAndViews();
         const index = allPosts.findIndex(post => post.id === id);
 
         if (index === -1) {
             return { success: false, error: '포스트를 찾을 수 없습니다.', code: 'not_found' };
         }
 
-        const existing = allPosts[index];
+        const [existing] = applyPostViews([allPosts[index]], views);
 
         if (isPostTrashed(existing)) {
             return { success: false, error: '휴지통의 글은 먼저 복원해 주세요.', code: 'edit_conflict' };
@@ -199,9 +212,6 @@ export async function updatePostService(id, rawData) {
         await createCategoryUnlocked(data.category);
 
         const revisions = await readPostRevisions(existing.id);
-        const needsBaselineRevision = revisions.length === 0
-            || !arePostsEquivalent(revisions[0]?.snapshot, existing);
-
         // 4. Update Post
         const updatedPost = {
             ...existing,
@@ -210,12 +220,7 @@ export async function updatePostService(id, rawData) {
         };
         updatedPost.updatedAt = nextPostTimestamp(existing);
 
-        allPosts[index] = updatedPost;
-        await writePosts(allPosts);
-        if (needsBaselineRevision) {
-            await createPostRevision(existing, 'baseline');
-        }
-        await createPostRevision(updatedPost, 'updated');
+        await saveRevisedPost(allPosts, index, updatedPost, revisions, 'updated');
 
         return { success: true, data: updatedPost };
     });
@@ -223,14 +228,14 @@ export async function updatePostService(id, rawData) {
 
 export async function restorePostRevisionService(id, revisionId, rawData = {}) {
     return runWithDataStoreLock(async () => {
-        const allPosts = await readPostsWithViews();
+        const [allPosts, views] = await readPostsAndViews();
         const index = allPosts.findIndex(post => post.id === id);
 
         if (index === -1) {
             return { success: false, error: '포스트를 찾을 수 없습니다.', code: 'not_found' };
         }
 
-        const existing = allPosts[index];
+        const [existing] = applyPostViews([allPosts[index]], views);
         if (isPostTrashed(existing)) {
             return { success: false, error: '휴지통의 글은 먼저 복원해 주세요.', code: 'edit_conflict' };
         }
@@ -264,9 +269,6 @@ export async function restorePostRevisionService(id, revisionId, rawData = {}) {
 
         await createCategoryUnlocked(data.category);
 
-        const shouldCreateBaselineRevision = revisions.length === 0
-            || !arePostsEquivalent(revisions[0]?.snapshot, existing);
-
         const restoredPost = {
             ...existing,
             ...data,
@@ -277,13 +279,7 @@ export async function restorePostRevisionService(id, revisionId, rawData = {}) {
         };
         restoredPost.updatedAt = nextPostTimestamp(existing);
 
-        allPosts[index] = restoredPost;
-        await writePosts(allPosts);
-
-        if (shouldCreateBaselineRevision) {
-            await createPostRevision(existing, 'baseline');
-        }
-        await createPostRevision(restoredPost, 'restored');
+        await saveRevisedPost(allPosts, index, restoredPost, revisions, 'restored');
 
         return { success: true, data: restoredPost };
     });

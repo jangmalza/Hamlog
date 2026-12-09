@@ -88,11 +88,11 @@ npm run verify:data
 - ESLint의 개발 의존성인 `js-yaml`은 잠금 파일에서 빈 매핑 병합의 자원 제한이 수정된 `4.3.2`를 사용합니다.
 - Tiptap 패키지는 `3.33.1`로 버전을 통일합니다. 업그레이드할 때는 에디터와 서버 HTML 렌더러를 함께 검증해야 합니다.
 - Express 4와 body-parser가 사용하는 `qs`는 `overrides`로 `6.17.1`을 사용합니다. `6.16.0`은 [콤마 형식 stringify 취약점](https://github.com/advisories/GHSA-6pq8-jhm2-2vcw) 범위에 들어갑니다. 상위 패키지에서 수정 버전을 지원하기 전까지 이 설정을 유지합니다.
-- Axios와 DOMPurify의 최소 버전을 각각 `1.20.0`, `3.4.16`으로 올리고, 잠금 파일의 Undici·ip-address·brace-expansion도 보안 수정 버전으로 갱신합니다. 운영 의존성과 개발 의존성을 포함한 `npm audit`를 함께 확인합니다.
-- DOMPurify의 최소 버전을 `3.4.17`로 올리고, 잠금 파일의 body-parser `1.20.9`, follow-redirects `1.16.2`, Undici `7.30.1`, ip-address `10.7.5`도 보안 수정 버전으로 갱신합니다. 각 패키지를 실제로 사용하는 상위 패키지 기준으로 해석한 버전을 회귀 테스트로 확인합니다.
+- DOMPurify와 React Router DOM의 최소 버전은 각각 `3.5.0`, `7.18.5`입니다. HamLog와 Mermaid가 사용하는 DOMPurify, React Router DOM이 사용하는 `react-router`, Happy DOM이 사용하는 `ws`(`8.23.0` 이상)를 실제 해석 경로에서 회귀 테스트로 확인합니다.
+- Axios는 `1.20.0` 이상을 사용합니다. 잠금 파일에는 보안 수정 버전의 body-parser `1.20.9`, follow-redirects `1.16.2`, Undici `7.30.1`, ip-address `10.7.5`와 brace-expansion을 유지합니다.
 - `@tiptap/html`의 서버 렌더러가 사용하는 Happy DOM은 [import alias 코드 실행 취약점](https://github.com/advisories/GHSA-834v-8h66-3h79)이 `21.0.4`에서 수정되었습니다. Tiptap `3.33.1`부터 `^21.0.4`를 지원하므로 `overrides` 고정을 제거했으며, 해석된 버전이 `21.0.4` 이상인지는 회귀 테스트로 확인합니다.
 - KaTeX는 `0.18.2` 이상을 사용하고 `overrides`로 Mermaid에도 같은 버전을 적용합니다. 잠금 파일의 `proxy-addr`도 `2.0.8` 이상으로 유지하여 IPv4-mapped IPv6 신뢰 주소 검사를 보호합니다.
-- 개발 도구의 `braces`에는 [중첩 패턴 처리 취약점](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)이 있으며 현재 수정 버전이 없습니다. Tailwind CSS 3의 개발 의존성이므로 전체 감사에는 경고가 남습니다. 자동 `npm audit fix --force`는 Tailwind CSS 4 전환을 요구하므로 별도로 호환성을 검증해야 합니다.
+- 개발 의존성은 TypeScript ESLint `8.73.0` 이상과 잠금 파일의 `cross-spawn 7.1.2`, `minimatch 11.0.11`을 사용합니다. Tailwind CSS가 사용하는 `sucrase 3.35.1`은 파일 탐색에 `tinyglobby`를 사용합니다. 기존 [`braces` 권고문](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)은 철회됐습니다.
 - Tiptap 3의 표·다단 메뉴는 Floating UI를 사용합니다. `tippy.js`는 자체 슬래시 명령 메뉴에서 여전히 필요합니다.
 - 의존성 변경 후 `npm ci`, `npm audit`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`를 실행합니다. 보안 회귀 테스트는 `server/tests/dependency-security.test.js`에 포함되어 있습니다.
 
@@ -105,6 +105,7 @@ npm run verify:data
 - 서버 저장 중 추가한 입력은 그대로 남으며, 저장된 부분과 아직 저장되지 않은 변경을 구분합니다. 새 글이 서버 ID를 받은 경우 추가 입력을 새 ID의 임시 저장본에 먼저 복사한 뒤 이전 키를 정리합니다.
 - 반복 저장·삭제 단축키는 요청 하나로 제한합니다. 글 전환 후 늦게 도착한 응답과 저장 이전에 시작한 목록 조회가 현재 편집본·목록을 되돌리지 않게 합니다. 초안의 기준 버전은 단순 목록 새로고침으로 변경하지 않습니다.
 - 기존 글 수정 API는 `expectedUpdatedAt` 문자열을 필수로 요구합니다. 누락·잘못된 타입은 428, 현재 저장 버전과 불일치는 409로 거부하며, 글 생성은 이 값을 요구하지 않습니다.
+- 글 생성·수정·이력 복구는 저장 전 상태를 데이터 디렉터리의 `post-save.json`에 기록합니다. 저장이 중단되면 다음 쓰기 요청을 처리하거나 서버를 시작하기 전에 인덱스·개별 파일·이력을 이전 저장 상태로 복원합니다. 복구가 끝나면 기존 버전으로 저장을 재시도할 수 있습니다. 무결성 검사는 복구 대기 상태를 실패로 보고합니다.
 - 기존 글은 본문 전체를 확인하기 전 편집을 열지 않습니다. 로딩 실패와 없는 글을 구분하고, 재시도할 때 요청한 글 주소를 유지합니다. 이미 편집 중인 글은 백그라운드 목록 오류로 초기화하지 않습니다.
 - 글을 열거나 테마를 전환할 때 에디터의 초기 정규화를 사용자 수정으로 기록하지 않습니다. 표·다단 레이아웃 메뉴는 본문이나 메뉴에 포커스가 있을 때 표시하며 키보드 조작과 실행 취소를 지원합니다.
 - 저장 중 인증이 만료되면 관리자 섹션과 글 ID를 유지한 채 재인증합니다. 기존 브라우저 복구본은 계속 보존하며 자동으로 서버에 덮어쓰지 않습니다.
@@ -303,11 +304,15 @@ Compose는 앱 실행 전에 마운트 권한을 제한적으로 준비합니다
 ## CI/CD (GitHub Actions)
 `.github/workflows/docker-deploy.yml`은 GitHub 호스티드 러너에서만 실행됩니다. 운영 서버에는
 GitHub runner가 없으며, 저장소의 어떤 워크플로나 PR도 운영 서버에서 명령을 실행할 수 없습니다.
-- `main` push 시 테스트·E2E·Docker 스모크 테스트를 통과한 이미지만 GHCR에 `latest`와 `sha-<커밋>`으로 업로드
-- 작업은 `test` → `image` → `publish` → `verify-release` 순서로 나뉩니다. 저장소·npm 코드를 실행하는
-  `test`와 `image`는 읽기 권한만 가지며, GHCR 쓰기 권한(`packages: write`)은 저장소 코드를 실행하지 않고
-  커밋 SHA로 고정한 액션만 쓰는 `publish`에만 있습니다. 의존성 패키지가 오염되어도 운영 이미지를 바꿀 수 없습니다.
-- `main`으로 가는 PR은 `docker-deploy.yml`이, `develop`의 push·PR은 `ci.yml`이 같은 검사를 한 번씩 실행
+- 작업 브랜치는 `main` 하나입니다. `main` 대상 PR에서 `ci.yml`의 `quality`(의존성 감사·린트·서버 테스트·빌드·브라우저 테스트)와
+  `docker-deploy.yml`의 `build-and-push`(운영 이미지 빌드와 Docker 스모크 테스트)가 필수 검사로 실행됩니다.
+- CI는 E2E 실행 후 `.tmp/e2e/data`를 검사합니다. 데이터가 생성되지 않았거나 무결성 검사를 통과하지 못하면 CI가 실패합니다.
+- `main` 병합 후에는 배포 워크플로가 같은 CI를 병합 커밋에서 다시 실행하고, 이미지를 빌드·스모크 테스트한 뒤
+  GHCR에 `latest`와 `sha-<커밋>`으로 업로드합니다.
+- 작업은 `release-quality` → `build-and-push` → `publish` → `verify-release` 순서로 나뉩니다. 저장소·npm 코드를 실행하는
+  작업은 읽기 권한만 가지며, GHCR 쓰기 권한(`packages: write`)은 저장소 코드를 실행하지 않고 커밋 SHA로 고정한 액션만 쓰는
+  `publish`에만 있어 워크플로 안의 코드가 레지스트리 토큰을 얻을 수 없습니다. 다만 이미지에는 `npm ci`로 설치한 의존성이
+  들어가므로, 오염된 패키지는 운영 이미지에도 포함될 수 있습니다.
 - CI의 E2E는 한 번까지 재시도하고(재시도로 통과하면 flaky로 표시), 실패하면 trace·스크린샷·HTML 보고서를
   아티팩트로 올립니다
 - 이미지 업로드 후 공개 헬스 API가 새 커밋 버전을 보고할 때까지 기다려 배포 반영을 확인(최대 약 23분)
@@ -321,6 +326,7 @@ GitHub runner가 없으며, 저장소의 어떤 워크플로나 PR도 운영 서
 운영 서버의 systemd 타이머가 GHCR의 공개 이미지를 직접 확인해 배포합니다(`scripts/server-deploy.sh`).
 - `hamlog-deploy.timer`: 2분마다 `latest` 이미지를 받아 실행 중인 컨테이너와 다를 때만 배포
 - 배포 전 `$HOME/hamlog-data`를 `$HOME/hamlog-backups`에 검증된 백업으로 남기고 30일간 보관
+- 각 Docker 이미지에 해당 커밋의 `scripts/verify-data.js`를 포함합니다. 새 컨테이너는 데이터 초기화와 복구가 끝난 뒤 이 검증기로 운영 데이터를 검사하며, 통과한 뒤에만 HTTP 요청을 받습니다.
 - 새 컨테이너의 로컬 및 `HAMLOG_PUBLIC_URL` 공개 헬스 응답에서 커밋 버전과 데이터 쓰기를 확인
 - 헬스체크 실패 시 직전 컨테이너로 자동 롤백하고, 그 이미지는 새 이미지가 올라올 때까지 다시 시도하지 않음
 - `hamlog-backup.timer`: 매일 03:17(KST)에 같은 백업을 실행하고 30일간 보관
@@ -354,6 +360,7 @@ GHCR 패키지 `ghcr.io/jangmalza/hamlog`는 공개로 두어 서버에 레지�
 ## Backup and Restore
 
 운영 배포는 데이터와 업로드를 잠시 멈춘 뒤 일관된 `tar.gz` 백업과 SHA-256 체크섬을 생성합니다.
+백업 검사에는 실행 중이던 컨테이너의 정확한 이미지에 포함된 검증기를 사용합니다. 검증기가 포함되지 않은 이전 이미지나 Docker 없이 실행하는 경우에는 호스트에 있는 검증기를 사용합니다.
 수동 백업도 같은 스크립트를 사용할 수 있습니다.
 
 ```bash
@@ -412,11 +419,7 @@ backup-hook /absolute/path/hamlog-....tar.gz /absolute/path/hamlog-....tar.gz.sh
 훅은 업로드와 원격 체크섬 확인까지 성공했을 때 0을 반환해야 합니다. 설정된 훅이 없으면 외부 전송은
 일어나지 않으며, 훅이 실패하면 로컬 백업은 보존되지만 해당 백업·배포 작업은 실패 처리됩니다.
 
-## Recommended Branch Protection
+## Branch Protection
 
-GitHub의 `main`과 `develop`에 다음 보호 규칙을 적용하는 것을 권장합니다.
-
-- Pull Request를 통한 변경만 허용
-- 병합 전 최신 CI 상태 검사 필수
-- 강제 푸시와 브랜치 삭제 금지
-- `main`은 운영 환경 승인 또는 지정 관리자 병합만 허용
+GitHub의 `main`은 PR을 통해 변경합니다. 병합하려면 GitHub Actions의 `quality`와
+`build-and-push` 검사를 통과해야 합니다. 강제 푸시와 브랜치 삭제도 금지합니다.

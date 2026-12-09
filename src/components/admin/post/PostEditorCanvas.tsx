@@ -1,6 +1,8 @@
 import { EditorContent } from '@tiptap/react';
 import type { Editor } from '@tiptap/react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { PostDraft } from '../../../types/admin';
+import PostArticleHeader from '../../PostArticleHeader';
 import PostContent from '../../PostContent';
 import { EditorActionContext } from '../../../contexts/EditorActionContext';
 import { ColumnBubbleMenu } from '../../editor/extensions/ColumnBubbleMenu';
@@ -10,7 +12,7 @@ import { EditorToolbar } from '../../editor/EditorToolbar';
 interface PostEditorCanvasProps {
   editor: Editor | null;
   previewMode: boolean;
-  contentHtml: string;
+  draft: Pick<PostDraft, 'title' | 'summary' | 'tags' | 'contentHtml'>;
   currentCoverUrl?: string;
   onLink: () => void;
   onToolbarUpload: () => void;
@@ -27,7 +29,7 @@ interface PostEditorCanvasProps {
 export default function PostEditorCanvas({
   editor,
   previewMode,
-  contentHtml,
+  draft,
   currentCoverUrl,
   onLink,
   onToolbarUpload,
@@ -86,15 +88,23 @@ export default function PostEditorCanvas({
       />
 
       {previewMode && (
-        <div className="mx-auto min-h-[560px] w-full max-w-[920px] bg-[var(--surface)] px-0 py-6 sm:px-3 lg:px-6">
-          {contentHtml.trim() ? (
-            <PostContent contentHtml={contentHtml} />
+        <article data-testid="post-editor-preview" className="public-site mx-auto min-h-[560px] w-full max-w-[920px] space-y-8 bg-[var(--surface)] px-0 py-6 sm:px-3 lg:px-6">
+          <PostArticleHeader
+            post={{
+              title: draft.title.trim() || '제목 없음',
+              summary: draft.summary.trim() || '요약이 없습니다.',
+              tags: draft.tags
+            }}
+            readOnly
+          />
+          {draft.contentHtml.trim() ? (
+            <PostContent contentHtml={draft.contentHtml} />
           ) : (
             <p className="text-sm text-[var(--text-muted)]">
               미리볼 내용이 없습니다. 본문을 입력해 주세요.
             </p>
           )}
-        </div>
+        </article>
       )}
 
       <div

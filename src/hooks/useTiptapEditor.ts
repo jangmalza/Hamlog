@@ -8,6 +8,7 @@ import { getEditorExtensions } from '../editor/editorConfig';
 import { getEditorContentSnapshot } from '../editor/utils/editorContentSnapshot';
 
 interface UseTiptapEditorProps {
+    editorDocumentKey: number;
     contentJson?: JSONContent;
     contentHtml: string;
     setDraft: React.Dispatch<React.SetStateAction<PostDraft>>;
@@ -16,6 +17,7 @@ interface UseTiptapEditorProps {
 }
 
 export const useTiptapEditor = ({
+    editorDocumentKey,
     contentJson,
     contentHtml,
     setDraft,
@@ -44,12 +46,13 @@ export const useTiptapEditor = ({
         },
         editorProps: {
             attributes: {
+                'aria-label': '글 본문',
                 class: 'tiptap-editor border-none shadow-none outline-none ring-0 focus:ring-0 focus:outline-none'
             },
             handlePaste,
             handleDrop
         }
-    });
+    }, [editorDocumentKey]);
 
     return editor;
 };

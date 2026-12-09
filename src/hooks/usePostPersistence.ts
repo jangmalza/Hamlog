@@ -33,7 +33,7 @@ interface UsePostPersistenceProps {
     onSaveSuccess: (post: Post, submittedDraft: PostDraft) => void;
     onDeleteSuccess: () => void;
     setNotice: (message: string) => void;
-    isBusy?: () => boolean;
+    isBusy?: (reportError: (message: string) => void) => boolean;
 }
 
 export const usePostPersistence = ({
@@ -63,9 +63,9 @@ export const usePostPersistence = ({
     const updatePost = usePostStore(state => state.updatePost);
     const deletePost = usePostStore(state => state.deletePost);
 
-    const handleSave = useCallback(async (successMessage?: string, statusOverride?: PostStatus) => {
+    const handleSave = useCallback(async (successMessage?: string, statusOverride?: PostStatus, reportError = setNotice) => {
         // State alone cannot guard two shortcuts fired before React commits a render.
-        if (savingRef.current || isBusy?.()) return false;
+        if (savingRef.current || isBusy?.(reportError)) return false;
         const document = documentRef.current;
         const isCurrentDocument = () => mountedRef.current && documentRef.current === document;
         const draft: PostDraft = JSON.parse(JSON.stringify(getCurrentDraft()));
@@ -80,28 +80,28 @@ export const usePostPersistence = ({
             status === 'scheduled' && draft.scheduledAt ? toIsoDateTime(draft.scheduledAt) : '';
 
         if (!title) {
-            setNotice('제목을 입력하세요.');
+            reportError('제목을 입력하세요.');
             return false;
         }
 
         if (!slug) {
-            setNotice('슬러그를 입력하세요.');
+            reportError('슬러그를 입력하세요.');
             return false;
         }
 
         if (status !== 'draft' && !contentText && !hasContentJson) {
-            setNotice('본문 내용을 입력하세요.');
+            reportError('본문 내용을 입력하세요.');
             return false;
         }
 
         if (status === 'scheduled' && !scheduledAtIso) {
-            setNotice('예약 발행 날짜를 입력하세요.');
+            reportError('예약 발행 날짜를 입력하세요.');
             return false;
         }
 
         const slugTaken = posts.some(p => p.slug === slug && p.id !== activeId);
         if (slugTaken) {
-            setNotice('슬러그가 이미 존재합니다.');
+            reportError('슬러그가 이미 존재합니다.');
             return false;
         }
 
@@ -130,12 +130,12 @@ export const usePostPersistence = ({
         if (activeId && expectedUpdatedAt === undefined) {
             const verifiedPost = posts.find(post => post.id === activeId);
             if (!verifiedPost || usePostStore.getState().loadedMode !== 'full') {
-                setNotice('임시 저장본의 기준 버전을 확인할 수 없습니다. 최신 서버 저장본을 불러온 뒤 다시 확인해 주세요.');
+                reportError('임시 저장본의 기준 버전을 확인할 수 없습니다. 최신 서버 저장본을 불러온 뒤 다시 확인해 주세요.');
                 return false;
             }
             const confirmed = window.confirm('이 임시 저장본에는 서버 기준 버전 정보가 없습니다. 저장하면 현재 확인한 서버 저장본을 복구한 내용으로 교체합니다. 최신 내용을 검토했으며 덮어쓰시겠습니까?');
             if (!confirmed) {
-                setNotice('서버 저장을 취소했습니다. 복구한 내용은 편집기에 유지됩니다.');
+                reportError('서버 저장을 취소했습니다. 복구한 내용은 편집기에 유지됩니다.');
                 return false;
             }
             // Only an explicit overwrite choice may adopt this known server
@@ -195,11 +195,7 @@ export const usePostPersistence = ({
                 return false;
             }
 
-            if (error instanceof Error && error.message) {
-                setNotice(error.message);
-            } else {
-                setNotice('저장에 실패했습니다.');
-            }
+            reportError(error instanceof Error && error.message ? error.message : '저장에 실패했습니다.');
             return false;
         } finally {
             savingRef.current = false;
@@ -208,7 +204,7 @@ export const usePostPersistence = ({
     }, [getCurrentDraft, getDraftBaseUpdatedAt, posts, activeId, updatePost, addPost, onSaveSuccess, setNotice, isBusy]);
 
     const handleDelete = async () => {
-        if (!activeId || savingRef.current || isBusy?.()) return;
+        if (!activeId || savingRef.current || isBusy?.(setNotice)) return;
         const document = documentRef.current;
         const isCurrentDocument = () => mountedRef.current && documentRef.current === document;
         const draft = getCurrentDraft();

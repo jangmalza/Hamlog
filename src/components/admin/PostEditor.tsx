@@ -83,6 +83,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
     // 1. Form Logic (extracted)
     const {
         draft,
+        editorDocumentKey,
         setDraft,
         getCurrentDraft,
         getDraftBaseUpdatedAt,
@@ -102,6 +103,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
     const [previewMode, setPreviewMode] = useState(false);
     const [publishDialogOpen, setPublishDialogOpen] = useState(false);
     const [publishStatus, setPublishStatus] = useState(draft.status);
+    const [publishError, setPublishError] = useState('');
     const editorRef = useRef<Editor | null>(null);
     const previewToggleTimeoutRef = useRef<number | null>(null);
     const preserveNoticeOnPostChangeRef = useRef(false);
@@ -184,12 +186,16 @@ const PostEditor: React.FC<PostEditorProps> = ({
         getDraftBaseUpdatedAt,
         activeId,
         documentKey: requestedPostId,
-        isBusy: useCallback(() => {
+        isBusy: useCallback((reportError: (message: string) => void) => {
             if (hasRestorableDraft) {
-                setNotice('브라우저 임시 저장본을 먼저 복구하거나 삭제해 주세요.');
+                reportError('브라우저 임시 저장본을 먼저 복구하거나 삭제해 주세요.');
                 return true;
             }
-            return restoringRef.current;
+            if (restoringRef.current) {
+                reportError('수정 이력 적용이 끝난 뒤 다시 시도해 주세요.');
+                return true;
+            }
+            return false;
         }, [hasRestorableDraft, restoringRef]),
         onSaveSuccess: useCallback((savedPost: Post, submittedDraft: ReturnType<typeof toDraft>) => {
             const result = acceptSavedPost(savedPost, submittedDraft);
@@ -221,12 +227,13 @@ const PostEditor: React.FC<PostEditorProps> = ({
         handleInsertImageUrl
     } = useEditorImageControls({
         editorRef,
-        documentKey: activeId || 'new-post',
+        documentKeyRef: editorDocumentKey,
         maxUploadMb: MAX_UPLOAD_MB,
         uploadLocalImage
     });
 
     const editor = useTiptapEditor({
+        editorDocumentKey: editorDocumentKey.current,
         contentJson: draft.contentJson,
         contentHtml: draft.contentHtml || '',
         setDraft,
@@ -274,20 +281,17 @@ const PostEditor: React.FC<PostEditorProps> = ({
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
     }, [isDirty]);
 
-    useEffect(() => {
-        return () => {
-            if (previewToggleTimeoutRef.current !== null) {
-                window.clearTimeout(previewToggleTimeoutRef.current);
-            }
-        };
+    const cancelPendingPreview = useCallback(() => {
+        if (previewToggleTimeoutRef.current === null) return;
+        window.clearTimeout(previewToggleTimeoutRef.current);
+        previewToggleTimeoutRef.current = null;
     }, []);
+
+    useEffect(() => cancelPendingPreview, [cancelPendingPreview]);
 
     const togglePreviewMode = useCallback(() => {
         closeEditorOverlays();
-        if (previewToggleTimeoutRef.current !== null) {
-            window.clearTimeout(previewToggleTimeoutRef.current);
-            previewToggleTimeoutRef.current = null;
-        }
+        cancelPendingPreview();
 
         if (!previewMode) {
             editor?.commands.blur();
@@ -303,7 +307,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
         window.requestAnimationFrame(() => {
             document.querySelector<HTMLButtonElement>('[data-testid="post-preview-toggle"]')?.focus();
         });
-    }, [editor, previewMode]);
+    }, [cancelPendingPreview, editor, previewMode]);
 
     // Sync editor content when draft changes
     useEffect(() => {
@@ -351,27 +355,32 @@ const PostEditor: React.FC<PostEditorProps> = ({
             return;
         }
         closeEditorOverlays();
+        cancelPendingPreview();
         editor?.commands.blur();
+        setPreviewMode(false);
         setPublishStatus(draft.status);
+        setPublishError('');
         setPublishDialogOpen(true);
-    }, [draft.status, editor, hasRestorableDraft]);
+    }, [cancelPendingPreview, draft.status, editor, hasRestorableDraft]);
 
     const closePublishDialog = useCallback(() => {
-        if (!saving) setPublishDialogOpen(false);
-    }, [saving]);
+        if (!savingRef.current) setPublishDialogOpen(false);
+    }, [savingRef]);
 
     const confirmPublishDialog = useCallback(async () => {
-        if (saving) return;
+        if (savingRef.current) return;
+        setPublishError('');
         const saved = await handleSave(
             publishStatus === 'published'
                 ? '발행되었습니다.'
                 : publishStatus === 'scheduled'
                     ? '예약 저장되었습니다.'
                     : '비공개로 저장되었습니다.',
-            publishStatus
+            publishStatus,
+            setPublishError
         );
         if (saved) setPublishDialogOpen(false);
-    }, [handleSave, publishStatus, saving]);
+    }, [handleSave, publishStatus, savingRef]);
 
     usePostEditorShortcuts({
         onSaveDraft: () => {
@@ -461,6 +470,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
                 status={publishStatus}
                 slugTaken={publishSlugTaken}
                 saving={saving}
+                error={publishError}
                 tagInput={tagInput}
                 onTagInputChange={setTagInput}
                 onTagKeyDown={handleTagKeyDown}

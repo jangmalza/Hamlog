@@ -36,7 +36,7 @@ for (const variant of ['plain-json', 'rich-json', 'legacy-html'] as const) {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(`/admin?section=posts&post=${post.id}`);
     const title = page.getByPlaceholder('제목을 입력하세요');
-    const editor = page.locator('.ProseMirror');
+    const editor = page.getByRole('textbox', { name: '글 본문', exact: true });
     await expect(title).toHaveValue(post.title);
     await expect(editor).toContainText(variant === 'rich-json' ? '색상 본문' : '기존 본문');
     // Cross the startup and browser-save debounce boundary before checking that

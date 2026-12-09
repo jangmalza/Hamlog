@@ -123,6 +123,8 @@ verify_writable_mounts() {
 prepare_data node "$TEST_DATA_GID"
 start_container "" docker-smoke
 wait_for_health docker-smoke
+cmp <(docker exec "$CONTAINER_NAME" cat /app/scripts/verify-data.js) "$SCRIPT_DIR/verify-data.js"
+docker logs "$CONTAINER_NAME" 2>&1 | grep -F '데이터 무결성 점검 통과'
 
 # Verify the native decoder shipped in the final Alpine image as well as CI's host.
 docker exec "$CONTAINER_NAME" node --test server/tests/dependency-security.test.js
@@ -176,12 +178,17 @@ await writeFile('/app/server/uploads/restore-cover.txt', 'backup upload');
 NODE
 
 mkdir -p "$SMOKE_ROOT/backups"
-HAMLOG_CONTAINER_NAME="$CONTAINER_NAME" \
+backup_result=$(HAMLOG_CONTAINER_NAME="$CONTAINER_NAME" \
   HAMLOG_VERIFY_DATA=true \
   HAMLOG_ALLOW_EMPTY_BACKUP=false \
   HAMLOG_BACKUP_HOOK= \
   BACKUP_RETENTION_DAYS=30 \
-  bash "$SCRIPT_DIR/backup-data.sh" "$SMOKE_ROOT" "$SMOKE_ROOT/backups"
+  bash "$SCRIPT_DIR/backup-data.sh" "$SMOKE_ROOT" "$SMOKE_ROOT/backups")
+printf '%s\n' "$backup_result"
+if [[ "$backup_result" != *'Verifying the backup with the running image verifier.'* ]]; then
+  echo "The backup did not select its image-bundled verifier." >&2
+  exit 1
+fi
 
 if [ "$(find "$SMOKE_ROOT/backups" -maxdepth 1 -type f -name 'hamlog-*.tar.gz' | wc -l)" -ne 1 ] \
   || [ "$(find "$SMOKE_ROOT/backups" -maxdepth 1 -type f -name 'hamlog-*.tar.gz.sha256' | wc -l)" -ne 1 ] \
@@ -264,4 +271,26 @@ for (const name of snapshots) {
 }
 NODE
 
-echo "Docker smoke test passed: non-root runtime, writable mounts, read-only source, legacy rollback backup, and snapshot restore."
+# An inconsistent post file must stop a new container before it serves HTTP.
+docker exec "$CONTAINER_NAME" node -e '
+  const fs = require("node:fs");
+  const path = "/app/server/data/posts/docker-restore-smoke.json";
+  const post = JSON.parse(fs.readFileSync(path, "utf8"));
+  post.title = "Inconsistent smoke fixture";
+  fs.writeFileSync(path, JSON.stringify(post));
+'
+docker rm -f "$CONTAINER_NAME" >/dev/null
+start_container "" docker-smoke-invalid
+if ! exit_status=$(timeout 20 docker wait "$CONTAINER_NAME"); then
+  docker logs "$CONTAINER_NAME" >&2
+  exit 1
+fi
+startup_log=$(docker logs "$CONTAINER_NAME" 2>&1)
+if [ "$exit_status" != 1 ] \
+  || [[ "$startup_log" != *'docker-restore-smoke.json의 내용이 posts.json 인덱스와 다릅니다.'* ]] \
+  || [[ "$startup_log" == *'API server listening'* ]]; then
+  printf '%s\n' "$startup_log" >&2
+  exit 1
+fi
+
+echo "Docker smoke test passed: image verifier, startup integrity gate, non-root runtime, writable mounts, read-only source, legacy runtime backup, and snapshot restore."

@@ -15,6 +15,7 @@ const resolveStoragePath = (environmentKey, fallbackDirectory) => {
 
 export const dataDir = resolveStoragePath('HAMLOG_DATA_DIR', 'data');
 export const postsFilePath = path.join(dataDir, 'posts.json');
+export const postSaveIntentPath = path.join(dataDir, 'post-save.json');
 export const categoriesFilePath = path.join(dataDir, 'categories.json');
 export const profileFilePath = path.join(dataDir, 'profile.json');
 export const postViewsFilePath = path.join(dataDir, 'post-views.json');
