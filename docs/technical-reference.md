@@ -179,6 +179,10 @@ Cloudflare Access 로그인 통합은 [설정 가이드](cloudflare-access.md)�
 - `TRUST_PROXY` (optional, default: `0`)
   - Express 앞에 신뢰할 수 있는 reverse proxy가 있을 때만 hop 수 또는 IP/subnet을 지정
   - 예: 프록시가 정확히 한 단계면 `1`, 직접 노출이면 `0`
+  - 요청 횟수 제한은 요청이 내부 주소(루프백·사설망·Docker 브리지)에서 들어오면 Cloudflare의
+    `CF-Connecting-IP`를 방문자 주소로 사용합니다. 그래서 `TRUST_PROXY=0`으로 터널 뒤에서 운영해도
+    방문자마다 따로 제한됩니다. 이 헤더는 내부 주소에서 온 요청에만 적용되므로, 앱 포트를 외부에 직접
+    열지 말고 기본값처럼 `127.0.0.1`에만 연결하세요.
 - `SITE_URL` (optional, production에서 권장)
   - canonical, Open Graph, 사이트맵, RSS, `robots.txt`에 쓰이는 대표 주소. 예: `https://blog.example.com`
   - 관리자 **자기소개 → 사이트 주소**에 값이 있으면 그 값이 우선합니다.
@@ -286,6 +290,8 @@ docker compose up -d --build
 Compose는 앱 실행 전에 마운트 권한을 제한적으로 준비합니다. 호스트 기본 그룹 ID가 1000이 아니면
 `.env`의 `HAMLOG_DATA_GID`를 `id -g` 결과로 설정합니다.
 
+`bash scripts/setup-server.sh`는 `HAMLOG_IMAGE`(또는 `HAMLOG_GITHUB_REPOSITORY=owner/repo`)로 받을 이미지를
+정하고, 둘 다 없으면 서버에 받아 둔 저장소의 `origin` 주소에서 찾습니다. 찾지 못하면 임의의 이미지를 쓰지 않고 멈춥니다.
 `bash scripts/setup-server.sh`로 수동 재배포할 때도 기존 `hamlog` 컨테이너가 있으면 중단 전에
 데이터를 검증하여 백업합니다. 기본 백업 위치는 `$HOME/hamlog-backups`, 보관 기간은 30일이며
 `HAMLOG_BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `HAMLOG_BACKUP_HOOK`으로 기존 백업 정책을 그대로
@@ -298,9 +304,17 @@ Compose는 앱 실행 전에 마운트 권한을 제한적으로 준비합니다
 ## CI/CD (GitHub Actions)
 `.github/workflows/docker-deploy.yml`은 GitHub 호스티드 러너에서만 실행됩니다. 운영 서버에는
 GitHub runner가 없으며, 저장소의 어떤 워크플로나 PR도 운영 서버에서 명령을 실행할 수 없습니다.
-- `main` 대상 PR에서 CI는 의존성 감사·린트·서버 테스트·브라우저 테스트를 실행하며, Docker 작업은 이미지 빌드와 스모크 테스트를 실행합니다.
+- 작업 브랜치는 `main` 하나입니다. `main` 대상 PR에서 `ci.yml`의 `quality`(의존성 감사·린트·서버 테스트·빌드·브라우저 테스트)와
+  `docker-deploy.yml`의 `build-and-push`(운영 이미지 빌드와 Docker 스모크 테스트)가 필수 검사로 실행됩니다.
 - CI는 E2E 실행 후 `.tmp/e2e/data`를 검사합니다. 데이터가 생성되지 않았거나 무결성 검사를 통과하지 못하면 CI가 실패합니다.
-- `main` 병합 후에는 배포 워크플로가 같은 CI를 병합 커밋에서 실행합니다. CI와 Docker 스모크 테스트를 통과한 이미지를 GHCR에 `latest`와 `sha-<커밋>`으로 업로드합니다.
+- `main` 병합 후에는 배포 워크플로가 같은 CI를 병합 커밋에서 다시 실행하고, 이미지를 빌드·스모크 테스트한 뒤
+  GHCR에 `latest`와 `sha-<커밋>`으로 업로드합니다.
+- 작업은 `release-quality` → `build-and-push` → `publish` → `verify-release` 순서로 나뉩니다. 저장소·npm 코드를 실행하는
+  작업은 읽기 권한만 가지며, GHCR 쓰기 권한(`packages: write`)은 저장소 코드를 실행하지 않고 커밋 SHA로 고정한 액션만 쓰는
+  `publish`에만 있어 워크플로 안의 코드가 레지스트리 토큰을 얻을 수 없습니다. 다만 이미지에는 `npm ci`로 설치한 의존성이
+  들어가므로, 오염된 패키지는 운영 이미지에도 포함될 수 있습니다.
+- CI의 E2E는 한 번까지 재시도하고(재시도로 통과하면 flaky로 표시), 실패하면 trace·스크린샷·HTML 보고서를
+  아티팩트로 올립니다
 - 이미지 업로드 후 공개 헬스 API가 새 커밋 버전을 보고할 때까지 기다려 배포 반영을 확인(최대 약 23분)
 - GitHub 호스티드 러너가 15분마다 홈·헬스 API를 외부에서 점검
 

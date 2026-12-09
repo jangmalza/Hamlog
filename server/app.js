@@ -32,7 +32,9 @@ import { createHttpsRedirectMiddleware } from './middleware/httpsRedirect.js';
 import { searchRateLimiter } from './middleware/rateLimit.js';
 import { handleBodyParserError } from './middleware/bodyParser.js';
 import { readSpaIndexHtml } from './utils/spaIndex.js';
-import { resolveSiteBaseUrl } from './config/site.js';
+import { createDistCacheHeaders, setUploadCacheHeaders } from './utils/staticCache.js';
+import { toPublicProfile } from './utils/publicProfile.js';
+import { hasConfiguredSiteUrl, resolveSiteBaseUrl } from './config/site.js';
 import {
     DEFAULT_SITE_DESCRIPTION,
     DEFAULT_SITE_TITLE,
@@ -190,9 +192,11 @@ const injectHomeSeoMeta = (html, profile, posts = [], categories = []) => {
     );
     nextHtml = injectJsonData(nextHtml, 'hamlog-bootstrap', {
         route: 'home',
-        profile,
+        profile: toPublicProfile(profile),
         posts,
-        categories
+        categories,
+        // Lets the client use the same canonical base, including a SITE_URL-only setup.
+        ...(hasConfiguredSiteUrl(profile) ? { siteUrl: baseUrl } : {})
     });
 
     return injectSearchVerificationMeta(nextHtml);
@@ -298,8 +302,11 @@ app.get('/', injectHomeAppShell);
 app.get('/robots.txt', getRobots);
 
 // Static Files
-app.use('/uploads', express.static(uploadDir));
-app.use(express.static(path.join(__dirname, '../dist')));
+const distDir = path.join(__dirname, '../dist');
+app.use('/uploads', express.static(uploadDir, { setHeaders: setUploadCacheHeaders }));
+// dotfiles: 'ignore' also hides dot directories such as dist/.vite (build manifest);
+// the default only skips files whose own name starts with a dot.
+app.use(express.static(distDir, { dotfiles: 'ignore', setHeaders: createDistCacheHeaders(distDir) }));
 
 // Access covers /admin and /admin/*, including every admin API request.
 // Public readers continue to use /api without an Access login challenge.
