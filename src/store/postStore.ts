@@ -22,7 +22,7 @@ interface PostState {
   fetchPosts: (mode?: 'summary' | 'full') => Promise<void>;
   addPost: (post: PostInput) => Promise<Post>;
   updatePost: (id: string, post: UpdatePostInput) => Promise<Post>;
-  deletePost: (id: string) => Promise<void>;
+  deletePost: (id: string, expectedUpdatedAt: string) => Promise<void>;
   applyConfirmedPost: (post: Post) => void;
   removeConfirmedPost: (id: string) => void;
   recordPostView: (slug: string) => Promise<number>;
@@ -123,10 +123,10 @@ export const usePostStore = create<PostState>((set, get) => {
     }
   },
 
-  deletePost: async (id) => {
+  deletePost: async (id, expectedUpdatedAt) => {
     beginWrite();
     try {
-      await deletePostRequest(id);
+      await deletePostRequest(id, expectedUpdatedAt);
       finishWrite();
       set(state => ({
         posts: state.posts.filter(item => item.id !== id),

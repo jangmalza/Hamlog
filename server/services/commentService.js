@@ -32,10 +32,25 @@ const normalizeInlineText = (value) => (
         .trim()
 );
 
-const normalizeCommentContent = (value) => (
-    stripUnsafeControls(String(value ?? ''), { preserveLineBreaks: true })
-        .replace(/\r\n?/g, '\n')
-        .replace(/[ \t]+\n/g, '\n')
+const isSpaceOrTab = (code) => code === 0x20 || code === 0x09;
+
+// A linear scan. The regex /[ \t]+\n/g retries from every space of a long
+// run that ends without a line break, which takes quadratic time: one
+// 32 KB comment of spaces blocked the server for most of a second.
+const trimTrailingLineSpaces = (value) => value
+    .split('\n')
+    .map((line) => {
+        let end = line.length;
+        while (end > 0 && isSpaceOrTab(line.charCodeAt(end - 1))) end -= 1;
+        return end === line.length ? line : line.slice(0, end);
+    })
+    .join('\n');
+
+export const normalizeCommentContent = (value) => (
+    trimTrailingLineSpaces(
+        stripUnsafeControls(String(value ?? ''), { preserveLineBreaks: true })
+            .replace(/\r\n?/g, '\n')
+    )
         .replace(/\n{3,}/g, '\n\n')
         .trim()
 );

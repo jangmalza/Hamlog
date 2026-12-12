@@ -7,7 +7,13 @@ import { parseDataUrl, allowedImageTypes } from '../utils/normalizers/uploadNorm
 import { runWithDataStoreLock } from '../utils/storeLock.js';
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-const UPLOAD_URL_PATTERN = /\/uploads\/([^"')\s<>?#]+)/g;
+const MAX_IMAGE_WIDTH = 1200;
+// WebP cannot store a side longer than this.
+const MAX_WEBP_DIMENSION = 16383;
+// Uploads are referenced directly (/uploads/<file>) or through the resizing
+// endpoint (/api/images/<file>?width=...) that public pages use for srcset.
+const UPLOAD_URL_PATTERN = /\/(?:uploads|api\/images)\/([^"')\s<>?#]+)/g;
+const UPLOAD_URL_MARKERS = ['/uploads/', '/api/images/'];
 export const UPLOAD_CLEANUP_GRACE_HOURS = 24;
 const UPLOAD_CLEANUP_GRACE_MS = UPLOAD_CLEANUP_GRACE_HOURS * 60 * 60 * 1000;
 
@@ -57,17 +63,32 @@ export async function processImageUpload(dataUrl) {
 
         // Image Optimization
         const filename = `upload-${Date.now()}-${randomUUID()}.webp`;
-        let sharpInstance = sharp(parsed.buffer, { animated: true }); // Enable animation support
+        const source = await sharp(parsed.buffer, { animated: true }).metadata();
+        // Phone photos store their pixels sideways plus an EXIF Orientation tag,
+        // and the WebP output drops that tag: rotate the pixels upright first.
+        // libvips cannot rotate multi-page (animated) images, so those keep
+        // their stored orientation.
+        const autoOrient = (source.pages ?? 1) <= 1;
+        let sharpInstance = sharp(parsed.buffer, { animated: true, autoOrient });
 
-        // Only resize if not animated (resizing animated GIFs can be expensive/tricky) or if explicitly handled
-        // For simplicity, we'll skip resizing for animated images to preserve quality/speed, 
-        // or we can resize but must ensure 'animated: true' is passed.
-        // Let's try to resize but keep animation.
+        // Limit the upright width. Resizing keeps animation because the
+        // instance was opened with animated: true.
+        const width = autoOrient ? (source.autoOrient?.width ?? source.width) : source.width;
 
-        const metadata = await sharpInstance.metadata();
-
-        if (metadata.width > 1200) {
-            sharpInstance = sharpInstance.resize({ width: 1200, withoutEnlargement: true });
+        if (autoOrient) {
+            // A still image also keeps its upright height within WebP's limit:
+            // a long screenshot, or a wide photo stored sideways, can exceed it.
+            const height = source.autoOrient?.height ?? source.height;
+            if (width > MAX_IMAGE_WIDTH || height > MAX_WEBP_DIMENSION) {
+                sharpInstance = sharpInstance.resize({
+                    width: MAX_IMAGE_WIDTH,
+                    height: MAX_WEBP_DIMENSION,
+                    fit: 'inside',
+                    withoutEnlargement: true
+                });
+            }
+        } else if (width > MAX_IMAGE_WIDTH) {
+            sharpInstance = sharpInstance.resize({ width: MAX_IMAGE_WIDTH, withoutEnlargement: true });
         }
 
         const { data: optimizedBuffer, info } = await sharpInstance
@@ -92,7 +113,7 @@ export async function processImageUpload(dataUrl) {
 }
 
 const addUploadReferencesFromString = (value, references) => {
-    if (typeof value !== 'string' || !value.includes('/uploads/')) return;
+    if (typeof value !== 'string' || !UPLOAD_URL_MARKERS.some(marker => value.includes(marker))) return;
 
     for (const match of value.matchAll(UPLOAD_URL_PATTERN)) {
         let filename = match[1] || '';
@@ -169,7 +190,7 @@ async function collectReferencedUploadFilenames() {
     return references;
 }
 
-async function listUploadFiles() {
+export async function listUploadFiles() {
     await mkdir(uploadDir, { recursive: true });
     const entries = await readdir(uploadDir);
     const files = [];

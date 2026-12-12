@@ -1,6 +1,14 @@
 const DEV_CORS_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
 
-export const normalizeOrigin = (origin) => origin.trim().replace(/\/+$/, '');
+// A linear scan: /\/+$/ retries from every slash of a long run that ends in
+// another character, so a 16 KB Origin header of slashes blocked the server
+// for a fifth of a second on any request.
+export const normalizeOrigin = (origin) => {
+    const value = String(origin).trim();
+    let end = value.length;
+    while (end > 0 && value.charCodeAt(end - 1) === 0x2f) end -= 1;
+    return value.slice(0, end);
+};
 
 const parseCorsOrigins = () => {
     const raw = process.env.CORS_ORIGINS ?? '';

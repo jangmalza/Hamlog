@@ -59,7 +59,7 @@ test('Access config rejects missing or unsafe values instead of falling back to 
 
 test('Access mode disables passwords and rejects old cookies or spoofed identity headers', async () => {
     const config = await request(app).get('/api/auth/config');
-    assert.deepEqual(config.body, { mode: 'cloudflare-access' });
+    assert.deepEqual(config.body, { mode: 'cloudflare-access', timeZone: 'Asia/Seoul' });
     assert.equal(config.headers['cache-control'], 'no-store');
     const login = await request(app).post('/api/auth/login').send({ password: 'test-password' });
     assert.equal(login.status, 403);
@@ -231,11 +231,33 @@ test('Access admins read the full profile while readers get hidden fields remove
         display: { showEmail: false, showLocation: false }
     }).expect(200);
 
-    const adminProfile = (await request(app).get('/admin/api/profile').set(headers).expect(200)).body.profile;
-    assert.equal(adminProfile.email, 'access-admin@example.test');
-    assert.equal(adminProfile.location, '비공개 위치');
+    const adminReply = (await request(app).get('/admin/api/profile').set(headers).expect(200)).body;
+    assert.equal(adminReply.scope, 'admin');
+    assert.equal(adminReply.profile.email, 'access-admin@example.test');
+    assert.equal(adminReply.profile.location, '비공개 위치');
 
-    const readerProfile = (await request(app).get('/api/profile').expect(200)).body.profile;
-    assert.equal(readerProfile.email, '');
-    assert.equal(readerProfile.location, '');
+    // The reader's copy says so, and the admin editor will not edit it.
+    const readerReply = (await request(app).get('/api/profile').expect(200)).body;
+    assert.equal(readerReply.scope, 'public');
+    assert.equal(readerReply.profile.email, '');
+    assert.equal(readerReply.profile.location, '');
+});
+
+test('Access editors reach link previews through the admin API without an Origin header', async () => {
+    const token = await signedToken();
+    // A same-origin browser GET: no Origin, no Referer (no-referrer policy), only fetch metadata.
+    const response = await request(app).get('/admin/api/preview')
+        .set('Host', 'hamlog.test')
+        .set('Cf-Access-Jwt-Assertion', token)
+        .set('Sec-Fetch-Site', 'same-origin')
+        .set('Sec-Fetch-Mode', 'cors');
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error, 'URL is required');
+
+    await request(app).get('/admin/api/preview')
+        .set('Host', 'hamlog.test')
+        .set('Cf-Access-Jwt-Assertion', token)
+        .set('Sec-Fetch-Site', 'cross-site')
+        .set('Sec-Fetch-Mode', 'cors')
+        .expect(403);
 });

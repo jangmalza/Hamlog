@@ -8,7 +8,7 @@ import SearchHighlight from './SearchHighlight';
 
 interface PostCardProps {
   post: Post;
-  variant?: 'featured' | 'compact';
+  variant?: 'featured' | 'compact' | 'ranked';
   index?: number;
   searchQuery?: string;
   searchExcerpt?: string;
@@ -17,7 +17,7 @@ interface PostCardProps {
 
 // Sub-components
 const CategoryBadge: React.FC<{ category?: string; className?: string }> = ({ category, className }) => (
-  <span className={`text-[11px] font-semibold text-[var(--accent-strong)] ${className ?? ''}`}>
+  <span className={`text-xs font-semibold [overflow-wrap:anywhere] text-[var(--accent-strong)] ${className ?? ''}`}>
     {category ?? '미분류'}
   </span>
 );
@@ -35,7 +35,7 @@ const TagList: React.FC<{ tags: string[] }> = ({ tags }) => (
     {tags.map(tag => (
       <span
         key={tag}
-        className="text-[11px] text-[var(--text-muted)]"
+        className="text-xs [overflow-wrap:anywhere] text-[var(--text-muted)]"
       >
         #{tag}
       </span>
@@ -122,8 +122,21 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
   const isFeatured = variant === 'featured';
   const entranceClass = animateEntrance ? 'animate-slide-up motion-reduce:animate-none' : '';
 
+  if (variant === 'ranked') {
+    return (
+      <Link to={`/posts/${post.slug}`}
+        className="group flex min-h-12 items-center gap-3 py-2 focus-visible:outline-[var(--accent)]">
+        <span aria-hidden="true" className="w-5 shrink-0 text-center font-display font-bold tabular-nums text-[var(--accent-strong)]">{index + 1}</span>
+        <h3 className="line-clamp-2 min-w-0 font-display text-base font-bold leading-snug [overflow-wrap:anywhere] group-hover:text-[var(--accent-strong)]">
+          {post.title}
+        </h3>
+        <PostViewCount views={post.views} />
+      </Link>
+    );
+  }
+
   const containerClass = isFeatured
-    ? `group flex h-full flex-col gap-2.5 ${entranceClass}`
+    ? `group flex h-full min-w-0 flex-col gap-2.5 [overflow-wrap:anywhere] ${entranceClass}`
     : `group flex flex-col gap-2.5 border-b border-[color:var(--border)] py-5 ${entranceClass}`;
 
   return (
@@ -146,10 +159,10 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
             <PostMeta post={post} />
             <PostViewCount views={post.views} />
           </div>
-          <h3 className="font-display text-base font-bold leading-snug text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
+          <h3 className="font-display text-lg font-bold leading-snug text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
             {post.title}
           </h3>
-          <p className="text-xs text-[var(--text-muted)] line-clamp-2">{post.summary}</p>
+          <p className="text-sm leading-relaxed text-[var(--text-muted)] line-clamp-2">{post.summary}</p>
           <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <CategoryBadge category={post.category} />
             <TagList tags={post.tags} />
@@ -162,11 +175,11 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
           <div className="flex flex-col gap-3 md:flex-row">
             <PostImage post={post} variant="compact" />
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-              <div className="space-y-1">
-                <h3 className="break-words font-display text-base font-semibold text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
+              <div className="space-y-2">
+                <h3 className="break-words font-display text-lg font-bold leading-snug sm:text-xl text-[var(--text)] transition-colors group-hover:text-[var(--accent-strong)]">
                   <SearchHighlight text={post.title} query={searchQuery} />
                 </h3>
-                <p className="line-clamp-2 break-words text-xs leading-relaxed text-[var(--text-muted)]">
+                <p className="line-clamp-2 break-words text-sm leading-relaxed text-[var(--text-muted)]">
                   <SearchHighlight text={searchExcerpt || post.summary} query={searchQuery} />
                 </p>
               </div>

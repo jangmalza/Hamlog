@@ -4,22 +4,27 @@
 
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface-muted: #f7f7f7;
-  --surface-overlay: rgba(255, 255, 255, 0.86);
-  --surface-strong: rgba(255, 255, 255, 0.92);
-  --text: #111111;
-  --text-muted: #666666;
-  --editor-placeholder: #6e7683;
-  --accent: #2563eb;
-  --accent-strong: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.14);
+  accent-color: var(--accent);
+  --bg: #f5f3ed;
+  --surface: #faf9f5;
+  --surface-muted: #eceae2;
+  --home-intro: #ecefe8;
+  --footer-bg: #2f312d;
+  --footer-text: #f5f3ed;
+  --footer-muted: #c6cec4;
+  --surface-overlay: rgba(245, 243, 237, 0.86);
+  --surface-strong: rgba(245, 243, 237, 0.92);
+  --text: #2f312d;
+  --text-muted: #60645d;
+  --editor-placeholder: #686c64;
+  --accent: #3d755d;
+  --accent-strong: #2c604a;
+  --accent-soft: rgba(61, 117, 93, 0.14);
   --on-accent: #ffffff;
   --danger: #b91c1c;
   --danger-soft: #fff1f2;
-  --border: rgba(17, 17, 17, 0.12);
-  --border-strong: rgba(17, 17, 17, 0.24);
+  --border: rgba(47, 49, 45, 0.12);
+  --border-strong: rgba(47, 49, 45, 0.24);
   --shadow: none;
   --shadow-strong: none;
   --font-body: 'Nanum Gothic', 'Apple SD Gothic Neo', sans-serif;
@@ -38,9 +43,14 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  accent-color: auto;
   --bg: #10151e;
   --surface: #171e2a;
   --surface-muted: #202938;
+  --home-intro: var(--surface);
+  --footer-bg: var(--surface);
+  --footer-text: var(--text);
+  --footer-muted: var(--text-muted);
   --surface-overlay: rgba(23, 30, 42, 0.95);
   --surface-strong: rgba(23, 30, 42, 0.98);
   --text: #e5eaf3;
@@ -68,6 +78,10 @@ input,
 select,
 textarea {
   font-family: var(--font-ui);
+}
+
+:root[data-theme='light'] :is(input, textarea)::placeholder {
+  color: var(--editor-placeholder);
 }
 
 body::before {
@@ -116,6 +130,10 @@ body::before {
   margin-inline: auto;
 }
 
+.prerender-shell[data-prerendered="home"] .prerender-topbar {
+  background: var(--bg);
+}
+
 .prerender-topbar {
   min-height: 3.5rem;
   border-bottom: 1px solid var(--border);
@@ -137,8 +155,13 @@ body::before {
   white-space: nowrap;
 }
 
+.prerender-hero-band {
+  background: var(--home-intro);
+  border-bottom: 1px solid var(--border);
+}
+
 .prerender-hero {
-  padding-block: clamp(2.25rem, 6vw, 4rem);
+  padding-block: clamp(1.75rem, 4vw, 3rem);
 }
 
 .prerender-hero h1 {
@@ -224,7 +247,7 @@ body::before {
 
 .prerender-post-item h3 {
   margin-top: 0.65rem;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.45;
   word-break: keep-all;
@@ -233,7 +256,7 @@ body::before {
 .prerender-post-item article > p:last-child {
   margin-top: 0.6rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   line-height: 1.65;
 }
 
@@ -557,7 +580,7 @@ body::before {
     min-height: 2rem;
   }
 
-  .admin-compact textarea {
+  .admin-compact textarea:not([aria-label="글 제목"]):not(#editor-summary):not(.tool-field) {
     min-height: 5rem;
   }
 
@@ -1417,4 +1440,28 @@ mark[data-color='#fce7f3'] { --highlight-background: #fce7f3; }
     animation: none !important;
   }
 
+}
+
+@layer components {
+  .writing-tools .tool-note {
+    @apply block text-xs leading-5 text-[var(--text-muted)];
+  }
+  .writing-tools .tool-field {
+    @apply block w-full rounded-md border border-[color:var(--border-strong)] bg-[var(--bg)] p-3 text-sm;
+  }
+  .writing-tools .tool-row {
+    @apply block w-full break-words rounded-md border border-[color:var(--border)] p-3 text-left hover:border-[color:var(--accent)];
+  }
+  .writing-tools .tool-actions {
+    @apply sticky bottom-0 flex flex-wrap justify-end gap-2 bg-[var(--surface)] py-2;
+  }
+  .writing-tools :is(.tool-primary, .tool-secondary) {
+    @apply inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm font-semibold disabled:opacity-50;
+  }
+  .writing-tools .tool-primary {
+    @apply bg-[var(--accent)] text-[var(--on-accent)];
+  }
+  .writing-tools .tool-secondary {
+    @apply border border-[color:var(--border-strong)] hover:bg-[var(--surface-muted)];
+  }
 }

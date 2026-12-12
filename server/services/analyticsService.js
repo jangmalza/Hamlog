@@ -6,35 +6,18 @@ import {
     writeAnalytics
 } from '../models/analyticsModel.js';
 import { runWithDataStoreLock } from '../utils/storeLock.js';
+import { SITE_TIME_ZONE, toSiteDateKey } from '../config/timeZone.js';
 
 const ACTIVE_WINDOW_MS = 90 * 1000;
 const VISIT_EVENT_TTL_MS = 10 * 60 * 1000;
 const MAX_RECENT_VISIT_EVENTS = 10_000;
 const RECENT_DAYS = 7;
-const DEFAULT_TIME_ZONE = 'Asia/Seoul';
 const visitorPresence = new Map();
 const recentVisitEvents = new Map();
 
-const resolveTimeZone = () => {
-    const configured = String(process.env.ANALYTICS_TIME_ZONE ?? '').trim() || DEFAULT_TIME_ZONE;
-    try {
-        new Intl.DateTimeFormat('en-CA', { timeZone: configured }).format(new Date());
-        return configured;
-    } catch {
-        return DEFAULT_TIME_ZONE;
-    }
-};
+export const ANALYTICS_TIME_ZONE = SITE_TIME_ZONE;
 
-export const ANALYTICS_TIME_ZONE = resolveTimeZone();
-
-export const toAnalyticsDateKey = (date = new Date()) => (
-    new Intl.DateTimeFormat('en-CA', {
-        timeZone: ANALYTICS_TIME_ZONE,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-    }).format(date)
-);
+export const toAnalyticsDateKey = toSiteDateKey;
 
 const shiftDateKey = (dateKey, days) => {
     const date = new Date(`${dateKey}T00:00:00.000Z`);
@@ -142,11 +125,11 @@ export function recordAnalyticsHeartbeat(visitorId, now = new Date()) {
     markVisitorActive(hashVisitorId(visitorId), now);
 }
 
-export async function getAnalyticsSummary(now = new Date()) {
+export async function getAnalyticsSummary(now = new Date(), days = RECENT_DAYS) {
     const analytics = await readAnalytics();
     const today = toAnalyticsDateKey(now);
     const todayStats = analytics.days[today] ?? { visitors: 0, pageViews: 0 };
-    const recentDays = getRecentDateKeys(today, RECENT_DAYS).map(date => ({
+    const recentDays = getRecentDateKeys(today, [30, ANALYTICS_RETENTION_DAYS].includes(days) ? days : RECENT_DAYS).map(date => ({
         date,
         visitors: analytics.days[date]?.visitors ?? 0,
         pageViews: analytics.days[date]?.pageViews ?? 0

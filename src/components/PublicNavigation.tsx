@@ -9,7 +9,7 @@ interface PublicNavigationProps {
 
 const PublicNavigation = ({ profile }: PublicNavigationProps) => (
   <nav
-    className="border-b border-[color:var(--border)] bg-[var(--surface)]/95 backdrop-blur"
+    className="border-b border-[color:var(--border)] bg-[var(--bg)] dark:bg-[var(--surface)]"
     aria-label="주요 메뉴"
   >
     <div className="mx-auto grid min-h-14 max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex">

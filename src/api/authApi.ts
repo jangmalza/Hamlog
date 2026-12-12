@@ -1,4 +1,5 @@
 import { configureAuthMode, requestJson, type AuthMode } from './client';
+import { configureSiteTimeZone } from '../utils/siteTime';
 
 export interface User {
     role: string;
@@ -25,12 +26,13 @@ export const logout = async (): Promise<{ message: string; redirectTo?: string }
     }, true);
 };
 
-export const getAuthConfig = async (): Promise<{ mode: AuthMode }> => {
-    const config = await requestJson<{ mode: AuthMode }>('/auth/config', { cache: 'no-store' }, true);
+export const getAuthConfig = async (): Promise<{ mode: AuthMode; timeZone?: string }> => {
+    const config = await requestJson<{ mode: AuthMode; timeZone?: string }>('/auth/config', { cache: 'no-store' }, true);
     if (!['password', 'cloudflare-access'].includes(config.mode)) {
         throw new Error('지원하지 않는 관리자 인증 설정입니다.');
     }
     configureAuthMode(config.mode);
+    configureSiteTimeZone(config.timeZone);
     return config;
 };
 

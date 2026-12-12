@@ -1,11 +1,13 @@
 import { Activity, Eye, RefreshCw, Users } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AnalyticsSummary } from '../../../types/analytics';
 
 interface AnalyticsSummaryPanelProps {
   summary: AnalyticsSummary | null;
   loading: boolean;
   error: string;
+  days: number;
+  onDays: (days: number) => void;
   onRefresh: () => void;
 }
 
@@ -50,8 +52,18 @@ const AnalyticsSummaryPanel = ({
   summary,
   loading,
   error,
-  onRefresh
+  days, onDays, onRefresh
 }: AnalyticsSummaryPanelProps) => {
+  const [custom, setCustom] = useState(false);
+  const [from, setFrom] = useState('');
+  const [until, setUntil] = useState('');
+  const history = summary?.recentDays ?? [];
+  const firstDay = history[0]?.date;
+  const lastDay = history.at(-1)?.date;
+  const range = custom && history.length === 90
+    ? history.filter(day => (!from || day.date >= from) && (!until || day.date <= until))
+    : history;
+  const peak = Math.max(1, ...range.map(day => day.pageViews));
   const metrics = summary ? [
     {
       label: '현재 접속자',
@@ -133,16 +145,51 @@ const AnalyticsSummaryPanel = ({
         <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="grid min-w-0 grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
             {metrics.map(metric => <MetricCard key={metric.label} {...metric} />)}
+            {range.length > 0 && <figure className="col-span-full min-w-0 border-t border-[color:var(--border)] pt-3">
+              <figcaption className="flex flex-wrap justify-between gap-2 text-xs">
+                <span>일별 페이지뷰</span>
+                <span className="font-semibold text-[var(--accent-strong)]">기간 합계 {numberFormatter.format(range.reduce((total, day) => total + day.pageViews, 0))}회</span>
+              </figcaption>
+              <div aria-hidden="true" className="mt-3 flex h-20 items-end justify-around gap-px border-b border-[color:var(--border-strong)]">
+                {range.map(day => <span key={day.date} className="flex h-full min-w-0 flex-1 items-end justify-center"
+                  title={formatDate(day.date) + ' · ' + day.pageViews + '회'}>
+                  <span className="w-full max-w-8 rounded-t-sm bg-[var(--accent)]"
+                    style={{ height: day.pageViews ? Math.max(2, day.pageViews / peak * 100) + '%' : 0 }} />
+                </span>)}
+              </div>
+              <div className="mt-1 flex justify-between text-[11px] text-[var(--text-muted)]">
+                <span>{range[0].date}</span>{range.length > 1 && <span>{range.at(-1)?.date}</span>}
+              </div>
+            </figure>}
           </div>
 
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-[var(--text)]">최근 7일</h3>
+              <select aria-label="방문 통계 기간" className="bg-[var(--surface)] py-1 text-sm font-semibold" value={custom ? 'custom' : days}
+                onChange={event => {
+                  const manual = event.target.value === 'custom';
+                  setCustom(manual);
+                  setFrom('');
+                  setUntil('');
+                  onDays(manual ? 90 : Number(event.target.value));
+                }}>
+                {[7, 30, 90].map(value => <option key={value} value={value}>최근 {value}일</option>)}
+                <option value="custom">기간 선택</option>
+              </select>
               <span className="text-[10px] text-[var(--text-muted)]">
                 {summary.timeZone}
               </span>
             </div>
-            <div className="mt-3 overflow-x-auto">
+            {custom && history.length === 90 && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <input type="date" aria-label="통계 시작일" min={firstDay} max={until || lastDay} value={from || firstDay}
+                onChange={e => setFrom(e.target.value)} className="min-h-9 min-w-0 flex-1 rounded border border-[color:var(--border)] bg-transparent px-1" />
+              <span>~</span>
+              <input type="date" aria-label="통계 종료일" min={from || firstDay} max={lastDay} value={until || lastDay}
+                onChange={e => setUntil(e.target.value)} className="min-h-9 min-w-0 flex-1 rounded border border-[color:var(--border)] bg-transparent px-1" />
+              {!range.length && <p className="w-full text-[var(--danger)]">최근 90일 안에서 시작일과 종료일을 확인해 주세요.</p>}
+            </div>}
+            <div key={range.length} className="mt-3 max-h-72 overflow-auto">
+              {summary.recentDays.length !== days && <p className="py-2 text-xs">{loading ? '통계 갱신 중…' : '선택한 기간을 불러오지 못해 이전 통계를 표시합니다.'}</p>}
               <table className="w-full min-w-[280px] text-xs">
                 <thead className="text-[var(--text-muted)]">
                   <tr>
@@ -152,7 +199,7 @@ const AnalyticsSummaryPanel = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.recentDays.map(day => (
+                  {[...range].reverse().map(day => (
                     <tr key={day.date} className="border-t border-[color:var(--border)]">
                       <th scope="row" className="py-1.5 text-left font-medium text-[var(--text)]">
                         {formatDate(day.date)}

@@ -5,6 +5,7 @@ import type { PostDraft } from '../types/admin';
 import { hasDocumentContent, stripHtml } from './postContent.ts';
 import { slugify } from './slugify.ts';
 import { toIsoDateTime } from './adminDate.ts';
+import { isPastScheduleChange } from './postStatus.ts';
 
 export const SEO_TITLE_MAX_LENGTH = 60;
 export const SEO_DESCRIPTION_MIN_LENGTH = 50;
@@ -35,6 +36,9 @@ export interface PostQualityAudit {
 
 interface PostQualityOptions {
   slugTaken?: boolean;
+  /** The schedule of the saved post, which may stay even after it passed. */
+  savedScheduledAt?: string;
+  now?: number;
 }
 
 interface ContentAudit {
@@ -178,6 +182,8 @@ export const auditPostQuality = (
     requiredWarnings.push('예약 시간이 없습니다');
   } else if (status === 'scheduled' && !toIsoDateTime(draft.scheduledAt)) {
     requiredWarnings.push('예약 시간이 올바르지 않습니다');
+  } else if (status === 'scheduled' && isPastScheduleChange(draft.scheduledAt, options.savedScheduledAt, options.now)) {
+    requiredWarnings.push('예약 시간이 이미 지났습니다');
   }
 
   items.push({

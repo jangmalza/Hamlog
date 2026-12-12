@@ -112,7 +112,7 @@ test('reload preserves a recovery copy until explicit restore, including beyond 
   await expect(page.locator('.ProseMirror')).toHaveText('복구해야 하는 최신 본문');
   await page.clock.runFor(1_001);
   await expect(page.getByTestId('browser-save-status')).toContainText('브라우저 임시 저장됨');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
   expect(api.writes).toBe(0);
 });
 
@@ -128,7 +128,7 @@ test('returning to the server baseline removes an obsolete recovery copy', async
   await page.clock.runFor(1_001);
   await expect.poll(() => storedDraft(page, post.id)).toBeNull();
   await expect(page.getByTestId('browser-save-status')).toHaveText('브라우저: 변경 없음');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeHidden();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeHidden();
   expect(api.writes).toBe(0);
 });
 
@@ -194,7 +194,7 @@ test('a cleanup failure after a successful server save is reported separately', 
   await expect(page.getByText('서버 저장은 완료했지만 브라우저의 이전 임시 저장본을 정리하지 못했습니다.', { exact: true })).toBeVisible();
   await page.clock.runFor(1_001);
   await expect(page.getByTestId('browser-save-status')).toHaveText('브라우저 임시 저장 실패');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeHidden();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeHidden();
   expect(api.posts[0].title).toBe('서버 저장은 성공한 제목');
   expect(await storedDraft(page, post.id)).not.toBeNull();
   expect(api.writes).toBe(1);

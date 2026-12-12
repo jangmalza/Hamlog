@@ -12,7 +12,8 @@ export const allowedSectionTypes = new Set([
 
 export function normalizeTags(tags) {
     if (!Array.isArray(tags)) return [];
-    return tags.map(tag => String(tag).trim()).filter(Boolean);
+    // A null item is an empty value, not the tag "null".
+    return tags.map(tag => String(tag ?? '').trim()).filter(Boolean);
 }
 
 export function normalizePostStatus(status) {
@@ -43,27 +44,27 @@ export function normalizeSeo(seo) {
     const result = {};
 
     if (seo.title !== undefined) {
-        const title = String(seo.title).trim();
+        const title = String(seo.title ?? '').trim();
         if (title) result.title = title;
     }
     if (seo.description !== undefined) {
-        const description = String(seo.description).trim();
+        const description = String(seo.description ?? '').trim();
         if (description) result.description = description;
     }
     if (seo.ogImage !== undefined) {
-        const ogImage = String(seo.ogImage).trim();
+        const ogImage = String(seo.ogImage ?? '').trim();
         if (ogImage) result.ogImage = ogImage;
     }
     if (seo.canonicalUrl !== undefined) {
-        const canonicalUrl = String(seo.canonicalUrl).trim();
+        const canonicalUrl = String(seo.canonicalUrl ?? '').trim();
         if (canonicalUrl) result.canonicalUrl = canonicalUrl;
     }
     if (seo.keywords !== undefined) {
         const keywords = Array.isArray(seo.keywords)
             ? seo.keywords
-            : String(seo.keywords).split(',');
+            : String(seo.keywords ?? '').split(',');
         const normalized = keywords
-            .map(item => String(item).trim())
+            .map(item => String(item ?? '').trim())
             .filter(Boolean);
         if (normalized.length > 0) {
             result.keywords = normalized;
@@ -148,7 +149,7 @@ export function normalizeSections(sections) {
 
             if (type === 'list') {
                 const items = Array.isArray(section.content) ? section.content : [];
-                const cleaned = items.map(item => String(item).trim()).filter(Boolean);
+                const cleaned = items.map(item => String(item ?? '').trim()).filter(Boolean);
                 return cleaned.length ? { type, content: cleaned } : null;
             }
 

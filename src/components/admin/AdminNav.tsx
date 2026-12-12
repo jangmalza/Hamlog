@@ -19,7 +19,7 @@ const AdminNav: React.FC<AdminNavProps> = ({ activeSection, sections, onChange }
         onClick={() => onChange(item.key)}
         className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
           activeSection === item.key
-            ? 'bg-[var(--surface-muted)] text-[var(--text)]'
+            ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:bg-[var(--surface-muted)] dark:text-[var(--text)]'
             : 'text-[var(--text-muted)] hover:text-[var(--text)]'
         }`}
         aria-current={activeSection === item.key ? 'page' : undefined}

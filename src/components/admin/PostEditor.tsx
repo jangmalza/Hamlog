@@ -17,11 +17,12 @@ import { usePostStore } from '../../store/postStore';
 import PublishDialog from './post/PublishDialog';
 import {
     normalizeContentHtmlForDirtyCheck,
-    normalizeContentJsonForDirtyCheck,
-    stripHtml
+    normalizeContentJsonForDirtyCheck
 } from '../../utils/postContent';
 import { closeEditorOverlays } from '../../utils/editorOverlays';
+import { articleStats, automaticSummary } from '../../utils/editorText';
 import { slugify } from '../../utils/slugify';
+import { getSavedSchedule } from '../../utils/postStatus';
 import { getEditorContentSnapshot } from '../../editor/utils/editorContentSnapshot';
 
 const MAX_UPLOAD_MB = 8;
@@ -36,6 +37,7 @@ const serializeDraftForDirtyCheck = (draft: ReturnType<typeof toDraft>) => JSON.
     publishedAt: draft.publishedAt,
     tags: draft.tags,
     series: draft.series,
+    seriesOrder: draft.seriesOrder,
     featured: draft.featured,
     cover: draft.cover,
     status: draft.status,
@@ -49,6 +51,7 @@ const serializeDraftForDirtyCheck = (draft: ReturnType<typeof toDraft>) => JSON.
 
 interface PostEditorProps {
     post: Post | null;
+    now: number;
     requestedPostId: string | null;
     onSaveSuccess: (post: Post) => void;
     onDeleteSuccess: () => void;
@@ -64,6 +67,7 @@ interface PostEditorProps {
 
 const PostEditor: React.FC<PostEditorProps> = ({
     post,
+    now,
     requestedPostId,
     onSaveSuccess,
     onDeleteSuccess,
@@ -101,6 +105,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
 
     const [notice, setNotice] = useState('');
     const [previewMode, setPreviewMode] = useState(false);
+    const publishBaseline = useRef<ReturnType<typeof toDraft> | null>(null);
     const [publishDialogOpen, setPublishDialogOpen] = useState(false);
     const [publishStatus, setPublishStatus] = useState(draft.status);
     const [publishError, setPublishError] = useState('');
@@ -119,6 +124,11 @@ const PostEditor: React.FC<PostEditorProps> = ({
         }
         setPreviewMode(false);
     }, [post]);
+
+    useEffect(() => {
+        publishBaseline.current = null;
+        setPublishDialogOpen(false);
+    }, [requestedPostId]);
 
     // 2. Auto-save Logic (extracted)
     const {
@@ -175,10 +185,29 @@ const PostEditor: React.FC<PostEditorProps> = ({
         }, [acceptSavedPost, getCurrentDraft, reconcileSavedDraft, activeId, applyConfirmedPost, onSaveSuccess, onDirtyChange])
     });
 
+    const {
+        fileInputRef,
+        pendingUploads,
+        uploadingImage,
+        uploadError,
+        uploadValidatedImage,
+        uploadImageToEditor,
+        handlePaste,
+        handleDrop,
+        handleToolbarImageUpload,
+        handleInsertImageUrl
+    } = useEditorImageControls({
+        editorRef,
+        documentKeyRef: editorDocumentKey,
+        maxUploadMb: MAX_UPLOAD_MB,
+        uploadLocalImage
+    });
+
     // 3. Persistence Logic (extracted)
     const {
         handleSave,
         handleDelete,
+        discardEdit,
         saving,
         savingRef,
     } = usePostPersistence({
@@ -191,12 +220,18 @@ const PostEditor: React.FC<PostEditorProps> = ({
                 reportError('브라우저 임시 저장본을 먼저 복구하거나 삭제해 주세요.');
                 return true;
             }
+            // A private draft can be saved while a body image uploads. Public
+            // changes and the publish sheet must wait for every upload.
+            if (pendingUploads.current && (publishBaseline.current || getCurrentDraft().status !== 'draft')) {
+                reportError('이미지 업로드가 끝난 뒤 저장해 주세요.');
+                return true;
+            }
             if (restoringRef.current) {
                 reportError('수정 이력 적용이 끝난 뒤 다시 시도해 주세요.');
                 return true;
             }
             return false;
-        }, [hasRestorableDraft, restoringRef]),
+        }, [hasRestorableDraft, restoringRef, pendingUploads, getCurrentDraft]),
         onSaveSuccess: useCallback((savedPost: Post, submittedDraft: ReturnType<typeof toDraft>) => {
             const result = acceptSavedPost(savedPost, submittedDraft);
             if (result.hasNewerChanges) {
@@ -214,23 +249,6 @@ const PostEditor: React.FC<PostEditorProps> = ({
         setNotice
     });
     isSaveBusyRef.current = () => savingRef.current;
-
-    const {
-        fileInputRef,
-        uploadingImage,
-        uploadError,
-        uploadValidatedImage,
-        uploadImageToEditor,
-        handlePaste,
-        handleDrop,
-        handleToolbarImageUpload,
-        handleInsertImageUrl
-    } = useEditorImageControls({
-        editorRef,
-        documentKeyRef: editorDocumentKey,
-        maxUploadMb: MAX_UPLOAD_MB,
-        uploadLocalImage
-    });
 
     const editor = useTiptapEditor({
         editorDocumentKey: editorDocumentKey.current,
@@ -330,14 +348,10 @@ const PostEditor: React.FC<PostEditorProps> = ({
         }
     }, [editor, activeId, draft.contentHtml, draft.contentJson]);
 
-    const contentStats = useMemo(() => {
-        const plainText = stripHtml(draft.contentHtml || '');
-        const words = plainText ? plainText.split(/\s+/).filter(Boolean).length : 0;
-        return {
-            chars: plainText.length,
-            words
-        };
-    }, [draft.contentHtml]);
+    const { contentHtml, contentJson } = draft;
+    const contentStats = useMemo(() => articleStats({ contentJson, contentHtml }), [contentJson, contentHtml]);
+    const suggestedSummary = useMemo(() => automaticSummary({ contentJson, contentHtml }), [contentJson, contentHtml]);
+    const seriesNames = useMemo(() => Array.from(new Set(posts.flatMap(item => item.series ? [item.series] : []))).sort(), [posts]);
 
     const handleImageUpload = async (file: File) => {
         await uploadImageToEditor(file);
@@ -358,14 +372,29 @@ const PostEditor: React.FC<PostEditorProps> = ({
         cancelPendingPreview();
         editor?.commands.blur();
         setPreviewMode(false);
+        if (pendingUploads.current) {
+            setNotice('이미지 업로드가 끝난 뒤 발행 설정을 열어 주세요.');
+            return;
+        }
+        publishBaseline.current = getCurrentDraft();
         setPublishStatus(draft.status);
         setPublishError('');
         setPublishDialogOpen(true);
-    }, [cancelPendingPreview, draft.status, editor, hasRestorableDraft]);
+    }, [cancelPendingPreview, draft.status, editor, hasRestorableDraft, getCurrentDraft, pendingUploads]);
 
     const closePublishDialog = useCallback(() => {
-        if (!savingRef.current) setPublishDialogOpen(false);
-    }, [savingRef]);
+        if (savingRef.current || pendingUploads.current) return;
+        const before = publishBaseline.current;
+        if (before) {
+            // Roll back sheet fields only. Keep body changes from the editor.
+            const current = getCurrentDraft();
+            setDraft({ ...before, title: current.title, contentJson: current.contentJson, contentHtml: current.contentHtml });
+            setTagInput('');
+            setNotice('');
+        }
+        publishBaseline.current = null;
+        setPublishDialogOpen(false);
+    }, [getCurrentDraft, pendingUploads, savingRef, setDraft, setTagInput]);
 
     const confirmPublishDialog = useCallback(async () => {
         if (savingRef.current) return;
@@ -379,17 +408,14 @@ const PostEditor: React.FC<PostEditorProps> = ({
             publishStatus,
             setPublishError
         );
-        if (saved) setPublishDialogOpen(false);
+        if (saved) {
+            publishBaseline.current = null;
+            setPublishDialogOpen(false);
+        }
     }, [handleSave, publishStatus, savingRef]);
 
     usePostEditorShortcuts({
-        onSaveDraft: () => {
-            if (draft.status === 'draft') {
-                void handleSave('초안으로 저장되었습니다.', 'draft');
-                return;
-            }
-            openPublishDialog();
-        },
+        onSaveDraft: () => { void handleSave('초안으로 저장되었습니다.'); },
         onSave: () => {
             void handleSave('수동 저장되었습니다.');
         },
@@ -402,6 +428,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
             onTitleChange: handleTitleChange,
             onSave: handleSave,
             onDelete: () => void handleDelete(),
+            onDiscardEdit: post?.editDraft ? () => void discardEdit() : undefined,
             onPublish: openPublishDialog,
             onRestoreRevision: (revisionId: string) => void handleRestoreRevision(revisionId),
             updateDraft,
@@ -430,6 +457,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
             tagInput,
             previewMode,
             uploadingImage,
+            schedulePublished: post?.status === 'scheduled' && Boolean(post.scheduledAt && Date.parse(post.scheduledAt) <= now),
             uploadError,
             isDirty,
             revisionsLoading,
@@ -449,6 +477,8 @@ const PostEditor: React.FC<PostEditorProps> = ({
             revisions,
             contentStats,
             currentCoverUrl: draft.cover,
+            suggestedSummary,
+            seriesNames,
             editor
         }
     };
@@ -469,8 +499,13 @@ const PostEditor: React.FC<PostEditorProps> = ({
                 categoryTree={categoryTree}
                 status={publishStatus}
                 slugTaken={publishSlugTaken}
+                savedScheduledAt={getSavedSchedule(post)}
                 saving={saving}
-                error={publishError}
+                uploading={uploadingImage}
+                seriesNames={seriesNames}
+                suggestedSummary={suggestedSummary}
+                editingLive={Boolean(post && post.status !== 'draft')}
+                error={publishError || (publishDialogOpen ? uploadError : '')}
                 tagInput={tagInput}
                 onTagInputChange={setTagInput}
                 onTagKeyDown={handleTagKeyDown}
@@ -478,6 +513,11 @@ const PostEditor: React.FC<PostEditorProps> = ({
                 onRemoveTag={removeTag}
                 onUpdateDraft={updateDraft}
                 onClose={closePublishDialog}
+                onKeepDraft={() => {
+                    publishBaseline.current = null;
+                    setPublishDialogOpen(false);
+                    setNotice('편집기에만 적용했습니다. 서버에는 아직 저장하지 않았습니다.');
+                }}
                 onStatusChange={setPublishStatus}
                 onConfirm={confirmPublishDialog}
                 onCoverUpload={handleCoverUpload}

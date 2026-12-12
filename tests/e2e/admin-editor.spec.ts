@@ -745,7 +745,7 @@ for (const method of ['file picker', 'drag-and-drop'] as const) {
       postId = saved.id;
       expect(saved.contentHtml ?? '').not.toContain('<img');
       await expect(page).toHaveURL(new RegExp(`post=${postId}`));
-      await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
 
       const uploadFinished = page.waitForResponse(response => (
         response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/uploads'
@@ -758,7 +758,7 @@ for (const method of ['file picker', 'drag-and-drop'] as const) {
       await expect(image).toHaveCount(1);
       await expect(image).toHaveAttribute('src', url);
       if (body) await expect(editor).toContainText(body);
-      await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+      await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
 
       const nextSave = page.waitForResponse(response => (
         response.request().method() === 'PUT' && new URL(response.url()).pathname === `/api/posts/${postId}`
@@ -767,7 +767,7 @@ for (const method of ['file picker', 'drag-and-drop'] as const) {
       const updated = await nextSave;
       expect(updated.status()).toBe(200);
       expect(await updated.json()).toMatchObject({ id: postId, title });
-      await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
       await page.reload();
       await expect(editor.locator('img')).toHaveAttribute('src', url);
     } finally {
@@ -1230,21 +1230,12 @@ test('publish shortcut opens the confirmation dialog instead of publishing immed
   await expect(dialog).toBeFocused();
   await expect(paragraphList).toBeHidden();
   await expect(dialog.getByRole('button', { name: '비공개 저장' })).toBeVisible();
-  const dialogLayout = await dialog.evaluate(element => {
-    const dialogRect = element.getBoundingClientRect();
-    const qualityRect = element.querySelector('[aria-labelledby="publish-quality-title"]')
-      ?.getBoundingClientRect();
-    return {
-      scrollTop: element.scrollTop,
-      qualityInsideViewport: Boolean(
-        qualityRect
-        && qualityRect.top >= dialogRect.top
-        && qualityRect.top < dialogRect.bottom
-      )
-    };
-  });
-  expect(dialogLayout.scrollTop).toBeLessThanOrEqual(1);
-  expect(dialogLayout.qualityInsideViewport).toBe(true);
+  const fields = dialog.getByTestId('publish-dialog-content');
+  expect(await fields.evaluate(element => element.scrollTop)).toBeLessThanOrEqual(1);
+  const check = dialog.getByRole('button', { name: /^발행 전 점검/ });
+  await expect(check).toBeInViewport();
+  await check.click();
+  await expect(dialog.getByRole('heading', { name: '발행 전 점검' })).toBeInViewport();
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -1554,7 +1545,8 @@ test('admin can publish a simple post and view it publicly', async ({ page }) =>
   await publishDialog.getByPlaceholder('검색 결과 제목').fill(seoTitle);
   await publishDialog.locator('input[type="radio"]').first().check();
   await expect(publishDialog.locator('[data-quality-id="seo-description"]'))
-    .toContainText('권장');
+    .toContainText('완료');
+  await expect(publishDialog.locator('#publish-summary-guidance')).toContainText(body);
 
   await Promise.all([
     page.waitForResponse(response =>
@@ -1566,8 +1558,12 @@ test('admin can publish a simple post and view it publicly', async ({ page }) =>
   await expect(page.getByText('발행되었습니다.')).toBeVisible();
   await expect(page.getByLabel('현재 글 상태: 발행')).toHaveText('발행');
 
+  await page.getByPlaceholder('제목을 입력하세요').fill(title + ' working');
   await page.keyboard.press('Control+Shift+S');
-  await expect(publishDialog).toBeVisible();
+  await expect(page.getByText('수정 초안 저장됨', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByPlaceholder('제목을 입력하세요')).toHaveValue(title + ' working');
+  await page.keyboard.press('Control+Enter');
   await expect(publishDialog.locator('input[type="radio"]').first()).toBeChecked();
   await page.keyboard.press('Escape');
 
@@ -1606,6 +1602,8 @@ test('admin can publish a simple post and view it publicly', async ({ page }) =>
   expect(detailResponse.status()).toBe(200);
   const savedPost = await detailResponse.json();
   expect(savedPost.seo?.title).toBe(seoTitle);
+  expect(savedPost.summary).toBe(body);
+  expect(savedPost.editDraft).toBeUndefined();
 
   await page.goto('/admin');
   await page.evaluate(async (postSlug) => {

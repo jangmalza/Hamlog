@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchPostRevisions, restorePostRevision } from '../api/postApi';
 import type { Post, PostRevision } from '../data/blogData';
+import { RESTORE_KEPT_PUBLISHING_NOTE, restoreKeptPublishing } from '../utils/postStatus';
 
 interface UsePostRevisionsOptions {
   activeId: string | null;
@@ -84,6 +85,7 @@ export const usePostRevisions = ({
     const confirmed = window.confirm('선택한 리비전으로 복구할까요? 현재 서버 저장본은 새 리비전으로 보관되지만, 저장하지 않은 편집 내용은 교체됩니다.');
     if (!confirmed) return;
 
+    const revision = revisions.find(item => item.id === revisionId);
     const document = documentRef.current;
     const canApplyRestore = captureRestoreGuard?.() ?? (() => true);
     const isCurrent = () => mountedRef.current && documentRef.current === document;
@@ -94,17 +96,18 @@ export const usePostRevisions = ({
     try {
       const restoredPost = await restorePostRevision(activeId, revisionId, expectedUpdatedAt);
       if (!isCurrent()) return;
+      const keptNote = restoreKeptPublishing(revision, restoredPost) ? ` ${RESTORE_KEPT_PUBLISHING_NOTE}` : '';
       if (!canApplyRestore()) {
         await onRestoreWithoutApply?.(restoredPost);
         if (!isCurrent()) return;
         await loadRevisions(activeId);
-        if (isCurrent()) setNotice('서버의 저장본은 복구했지만 새 입력은 덮어쓰지 않았습니다. 최신 저장본을 확인해 주세요.');
+        if (isCurrent()) setNotice(`서버의 저장본은 복구했지만 새 입력은 덮어쓰지 않았습니다.${keptNote} 최신 저장본을 확인해 주세요.`);
         return;
       }
       await onAfterRestore(restoredPost);
       if (!isCurrent()) return;
       await loadRevisions(restoredPost.id);
-      if (isCurrent()) setNotice('리비전을 복구했습니다.');
+      if (isCurrent()) setNotice(`리비전을 복구했습니다.${keptNote}`);
     } catch (error) {
       if (!isCurrent()) return;
       console.error(error);
@@ -117,7 +120,7 @@ export const usePostRevisions = ({
       restoringRef.current = false;
       if (isCurrent()) setRestoringRevisionId(null);
     }
-  }, [activeId, expectedUpdatedAt, isBusy, captureRestoreGuard, loadRevisions, onAfterRestore, onRestoreWithoutApply, setNotice]);
+  }, [activeId, expectedUpdatedAt, isBusy, captureRestoreGuard, loadRevisions, onAfterRestore, onRestoreWithoutApply, revisions, setNotice]);
 
   return {
     revisions,

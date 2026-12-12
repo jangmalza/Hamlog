@@ -46,7 +46,7 @@ for (const variant of ['plain-json', 'rich-json', 'legacy-html'] as const) {
     await page.getByRole('radiogroup', { name: '화면 테마' }).getByRole('radio', { name: '다크', exact: true }).check();
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     expect(await recovery()).toBeNull();
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
     expect(writes).toBe(0);
 
     // Metadata-only edits must retain the original body representation rather
@@ -60,13 +60,13 @@ for (const variant of ['plain-json', 'rich-json', 'legacy-html'] as const) {
     await title.fill(post.title);
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     expect(await recovery()).toBeNull();
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
 
     // Real document changes still flow synchronously through the update handler.
     await editor.locator('p').last().click();
     await page.keyboard.press('End');
     await page.keyboard.insertText(' 실제 본문 수정');
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     expect(JSON.stringify((await recovery()).draft.contentJson)).toContain('실제 본문 수정');
     expect(writes).toBe(0);

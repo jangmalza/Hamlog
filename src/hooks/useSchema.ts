@@ -3,6 +3,7 @@ import type { Post, SiteMeta } from '../types/blog';
 import { siteMeta } from '../data/blogData';
 import { getPostMetaDescription } from '../utils/postSeo';
 import { resolveSiteBaseUrl } from '../utils/siteUrl';
+import { toSiteDateTime } from '../utils/siteTime';
 
 interface UseSchemaProps {
     post: Post | undefined;
@@ -26,11 +27,9 @@ const resolveFavicon = (profile?: SiteMeta) => {
     return !favicon || favicon === '/avatar.jpg' ? '/favicon.svg' : favicon;
 };
 
-const getArticleDate = (value?: string) => {
-    if (!value) return undefined;
-    const timestamp = new Date(value);
-    return Number.isNaN(timestamp.getTime()) ? value : timestamp.toISOString();
-};
+// A post date is a site calendar day: it starts at midnight in the site time
+// zone, as in the server's structured data.
+const getArticleDate = (value?: string) => (value ? toSiteDateTime(value) || value : undefined);
 
 const hasSchemaType = (value: unknown, expectedType: string): boolean => {
     if (Array.isArray(value)) {

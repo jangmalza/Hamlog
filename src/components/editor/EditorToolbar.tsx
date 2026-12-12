@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
-import { ChevronLeft, ChevronRight, Ellipsis, Highlighter, Palette } from 'lucide-react';
+import { ChevronLeft, ChevronRight, SlidersHorizontal, Highlighter, Palette } from 'lucide-react';
 import {
   CODE_LANGUAGES,
   HEADING_OPTIONS,
@@ -266,7 +266,7 @@ export function EditorToolbar({
           active={moreToolsOpen}
           ariaControls={moreToolsId}
           ariaExpanded={moreToolsOpen}
-          icon={<Ellipsis size={16} />}
+          icon={<SlidersHorizontal size={16} />}
         />
       </div>
 

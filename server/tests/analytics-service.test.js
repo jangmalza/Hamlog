@@ -155,3 +155,12 @@ test('heartbeat without an existing visitor cookie is ignored', async () => {
         realtimeVisitors: 0
     });
 });
+
+test('admin history permits the three displayed ranges and caps unknown requests', async () => {
+    const now = new Date('2026-12-12T02:00:00Z');
+    for (const days of [7, 30, 90, 99999]) {
+        const summary = await getAnalyticsSummary(now, days);
+        assert.equal(summary.recentDays.length, days === 99999 ? 7 : days);
+        assert.equal(summary.recentDays.at(-1).date, '2026-12-12');
+    }
+});

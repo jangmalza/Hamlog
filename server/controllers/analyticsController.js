@@ -85,10 +85,11 @@ export const recordHeartbeat = (req, res) => {
     }
 };
 
-export const getSummary = async (_req, res) => {
+export const getSummary = async (req, res) => {
     try {
         res.set('Cache-Control', 'no-store');
-        res.json(await getAnalyticsSummary());
+        const days = Number(req.query.days);
+        res.json(await getAnalyticsSummary(new Date(), days));
     } catch (error) {
         console.error('Failed to read analytics summary', error);
         res.status(500).json({ message: '방문자 통계를 불러오지 못했습니다.' });

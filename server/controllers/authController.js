@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { ADMIN_PASSWORD, AUTH_MODE, JWT_SECRET } from '../config/auth.js';
 import { buildClearCookieOptions, buildCookieOptions } from '../config/cookies.js';
+import { SITE_TIME_ZONE } from '../config/timeZone.js';
 
 const AUTH_COOKIE_MAX_AGE = 24 * 60 * 60 * 1000;
 
@@ -43,7 +44,8 @@ export const logout = (req, res) => {
 };
 
 export const getAuthConfig = (_req, res) => {
-    res.json({ mode: AUTH_MODE });
+    // The editor fills in post dates on the same calendar as the server.
+    res.json({ mode: AUTH_MODE, timeZone: SITE_TIME_ZONE });
 };
 
 export const me = (req, res) => {

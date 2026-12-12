@@ -1,3 +1,4 @@
+import { adminStatus } from '../utils/adminPosts';
 import { useMemo } from 'react';
 import type { Post, PostStatus } from '../data/blogData';
 import type { DashboardStats } from '../types/admin';
@@ -9,9 +10,8 @@ import {
     normalizePostStatus
 } from '../utils/postStatus';
 
-export const useDashboardStats = (posts: Post[], categoryTree: CategoryTreeResult): DashboardStats => {
+export const useDashboardStats = (posts: Post[], categoryTree: CategoryTreeResult, now: number): DashboardStats => {
     return useMemo<DashboardStats>(() => {
-        const now = Date.now();
         const statusCount: Record<PostStatus, number> = {
             draft: 0,
             scheduled: 0,
@@ -25,7 +25,7 @@ export const useDashboardStats = (posts: Post[], categoryTree: CategoryTreeResul
 
         posts.forEach(post => {
             const status = normalizePostStatus(post.status);
-            statusCount[status] += 1;
+            statusCount[adminStatus(post, now)] += 1;
             const category = normalizeDraftCategory(post.category ?? '', DEFAULT_CATEGORY);
             categoryMap.set(category, (categoryMap.get(category) ?? 0) + 1);
             post.tags.forEach(tag => tagSet.add(tag));
@@ -48,7 +48,6 @@ export const useDashboardStats = (posts: Post[], categoryTree: CategoryTreeResul
 
         const upcomingScheduled = scheduledQueue
             .sort((a, b) => a.timestamp - b.timestamp)
-            .slice(0, 3)
             .map(item => item.post);
 
         const recentPublished = [...visiblePosts]
@@ -67,5 +66,5 @@ export const useDashboardStats = (posts: Post[], categoryTree: CategoryTreeResul
             upcomingScheduled,
             recentPublished
         };
-    }, [posts, categoryTree]);
+    }, [posts, categoryTree, now]);
 };

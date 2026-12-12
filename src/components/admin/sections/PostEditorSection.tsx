@@ -1,9 +1,10 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Minimize2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Minimize2, PanelsTopLeft, Plus, Maximize2 } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import type { PostRevision, PostStatus } from '../../../data/blogData';
 import type { PostDraft } from '../../../types/admin';
 import type { CategoryTreeResult } from '../../../utils/categoryTree';
+import WritingTools from '../post/WritingTools';
 import PostCommandBar from '../post/PostCommandBar';
 import PostEditorCanvas from '../post/PostEditorCanvas';
 import PostEditorHeader from '../post/PostEditorHeader';
@@ -20,6 +21,7 @@ export interface EditorHandlers {
   onTitleChange: (value: string) => void;
   onSave: (message?: string, statusOverride?: PostStatus) => Promise<boolean>;
   onDelete: () => void;
+  onDiscardEdit?: () => void;
   onPublish: () => void;
   onRestoreRevision: (revisionId: string) => void;
   updateDraft: (patch: Partial<PostDraft>) => void;
@@ -51,6 +53,7 @@ export interface UIState {
   tagInput: string;
   previewMode: boolean;
   uploadingImage: boolean;
+  schedulePublished: boolean;
   uploadError: string | null;
   isDirty: boolean;
   revisionsLoading?: boolean;
@@ -69,7 +72,9 @@ export interface EditorData {
   draft: PostDraft;
   categoryTree: CategoryTreeResult;
   revisions: PostRevision[];
-  contentStats: { chars: number; words: number };
+  contentStats: { chars: number; words: number; minutes: number };
+  suggestedSummary: string;
+  seriesNames: string[];
   currentCoverUrl?: string;
   editor: Editor | null;
 }
@@ -99,12 +104,13 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
   onTogglePostList,
   onNewPost
 }) => {
+  const [writingTools, setWritingTools] = useState(false);
   const [selectedTool, setSelectedTool] = useState<PostTool | null>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
   const toolbarRowRef = useRef<HTMLDivElement>(null);
   const toolbarRegionRef = useRef<HTMLDivElement>(null);
   const actionBarRef = useRef<HTMLDivElement>(null);
-  const { draft, categoryTree, revisions, contentStats, currentCoverUrl, editor } = data;
+  const { draft, categoryTree, revisions, contentStats, currentCoverUrl, editor, suggestedSummary, seriesNames } = data;
   const {
     notice,
     saving,
@@ -198,6 +204,8 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
     });
   })();
 
+  useLayoutEffect(() => { setWritingTools(false); }, [activeId]);
+
   const sideButtonClass = 'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] md:h-8';
 
   return (
@@ -207,7 +215,7 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
         data-editor-top-edge
         className="sticky top-[var(--admin-header-offset)] z-30 border-b border-[color:var(--border)] bg-[var(--surface-overlay)] backdrop-blur"
       >
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-start gap-x-1 px-1 sm:px-3 md:flex-nowrap md:py-0.5">
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-start gap-x-1 px-1 sm:px-3 lg:py-1">
           {onTogglePostList && (
             <button
               id="admin-post-list-toggle"
@@ -217,16 +225,20 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
               aria-expanded={Boolean(postListOpen)}
               aria-label="글 목록"
               title={postListOpen ? '글 목록 접기' : '글 목록 열기'}
-              className={`${sideButtonClass} mr-auto px-2.5 md:mr-0 ${postListOpen ? 'bg-[var(--surface-muted)]' : ''}`}
+              className={`${sideButtonClass} mr-auto px-2 ${postListOpen ? 'bg-[var(--surface-muted)]' : ''}`}
             >
               <ArrowLeft size={15} aria-hidden="true" />
               글 목록
             </button>
           )}
 
+          {activeId && !focusMode && onNewPost && (
+            <button type="button" onClick={onNewPost} disabled={saving}
+              className={`${sideButtonClass} hidden px-2 lg:inline-flex`}><Plus size={15} />새 글</button>
+          )}
           <div
             ref={toolbarRegionRef}
-            className={`order-last min-w-0 basis-full border-t border-[color:var(--border)] md:order-none md:flex-1 md:basis-0 md:border-t-0 ${previewMode ? 'pointer-events-none opacity-60' : ''}`}
+            className={`order-last min-w-0 basis-full border-t border-[color:var(--border)] xl:order-none xl:flex-1 xl:basis-0 xl:border-t-0 ${previewMode ? 'hidden' : ''}`}
             aria-hidden={previewMode}
             data-testid="editor-toolbar-region"
           >
@@ -239,16 +251,26 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
             />
           </div>
 
+          {!previewMode && <button type="button" disabled={!editor || uploadingImage || saving}
+            className={`${sideButtonClass} px-2 text-[var(--accent-strong)]`} onClick={() => setWritingTools(true)}>
+            <PanelsTopLeft size={16} aria-hidden="true" />작성 도구
+          </button>}
           <button
             type="button"
             data-testid="post-preview-toggle"
             onClick={onTogglePreview}
             aria-label={previewMode ? '편집' : '미리보기'}
             title={previewMode ? '편집' : '미리보기'}
-            className={`${sideButtonClass} w-11 md:w-8 ${previewMode ? 'bg-[var(--surface-muted)]' : ''}`}
+            className={`${sideButtonClass} px-2 ${previewMode ? 'bg-[var(--surface-muted)]' : ''}`}
           >
             {previewMode ? <EyeOff size={15} /> : <Eye size={15} />}
+            <span className="hidden min-[360px]:inline">{previewMode ? '편집' : '미리보기'}</span>
           </button>
+          {!focusMode && onToggleFocus && (
+            <button type="button" onClick={onToggleFocus} className={`${sideButtonClass} hidden px-2 sm:inline-flex`} aria-label="집중 모드">
+              <Maximize2 size={14} />집중
+            </button>
+          )}
           {focusMode && onToggleFocus && (
             <button
               type="button"
@@ -259,7 +281,7 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
               className={`${sideButtonClass} bg-[var(--surface-muted)] px-2.5`}
             >
               <Minimize2 size={15} aria-hidden="true" />
-              집중 해제
+              <span className="hidden sm:inline">집중 해제</span>
             </button>
           )}
           <PostEditorMenu
@@ -273,9 +295,13 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
             onToggleFocus={onToggleFocus}
             onNewPost={onNewPost}
             onDelete={onDelete}
+            onDiscardEdit={editorHandlers.onDiscardEdit}
           />
         </div>
       </div>
+
+      {writingTools && editor && <WritingTools editor={editor} title={draft.title} activeId={activeId}
+        setCover={cover => updateDraft({ cover })} onClose={() => setWritingTools(false)} />}
 
       <div className={`mx-auto grid min-w-0 max-w-[1500px] gap-4 px-3 ${activeTool ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
         <div className="min-w-0">
@@ -291,20 +317,36 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
             uploadLocalImage={uploadLocalImage}
           >
             <div className="mx-auto w-full max-w-[920px] px-0 pb-1 pt-3 sm:px-3 sm:pb-3 sm:pt-6 lg:px-6">
-              <CategoryPicker
-                categoryTree={categoryTree}
-                value={draft.category}
-                onChange={(category) => updateDraft({ category })}
-                defaultOptionLabel={DEFAULT_CATEGORY}
-                recentStorageKey="hamlog:admin:editor-categories"
-                triggerClassName="flex h-8 w-full max-w-[260px] items-center justify-between border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text-muted)] transition hover:border-[color:var(--accent)]"
-                panelClassName="absolute left-0 top-full z-40 mt-2 w-[min(320px,calc(100vw-2rem))] rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-3 shadow-lg"
-              />
-
+              <div className="flex items-center gap-3 text-xs">
+                <div className="min-w-0 flex-1 sm:max-w-52">
+                  <CategoryPicker
+                    categoryTree={categoryTree}
+                    value={draft.category}
+                    onChange={(category) => updateDraft({ category })}
+                    defaultOptionLabel={DEFAULT_CATEGORY}
+                    recentStorageKey="hamlog:admin:editor-categories"
+                    triggerClassName="flex h-8 w-full max-w-[260px] items-center justify-between border border-[color:var(--border)] bg-[var(--surface)] px-2.5 text-xs text-[var(--text-muted)] transition hover:border-[color:var(--accent)]"
+                    panelClassName="absolute left-0 top-full z-40 mt-2 w-[min(320px,calc(100vw-2rem))] rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-3 shadow-lg"
+                  />
+                </div>
+                <input aria-label="시리즈 이름" list="editor-series-names" value={draft.series}
+                    className="min-h-8 min-w-0 flex-1 border-b border-[color:var(--border)] bg-transparent px-2 text-xs sm:max-w-56"
+                    placeholder="시리즈 선택 또는 입력" onChange={e => updateDraft({ series: e.target.value, seriesOrder: '' })} />
+                <datalist id="editor-series-names">{seriesNames.map(name => <option key={name} value={name} />)}</datalist>
+              </div>
               <PostEditorHeader
                 title={draft.title}
                 onTitleChange={onTitleChange}
               />
+              <div className="flex items-start gap-2 border-b border-[color:var(--border)] pb-3">
+                <label htmlFor="editor-summary" className="shrink-0 pt-1 text-xs font-semibold text-[var(--accent-strong)]">
+                  {draft.summary.trim() ? '요약' : '자동 요약'}
+                </label>
+                <textarea id="editor-summary" rows={1} value={draft.summary}
+                  className="min-h-7 min-w-0 flex-1 resize-y bg-transparent text-sm leading-6 [field-sizing:content] max-h-40"
+                  placeholder={suggestedSummary || '비워 두면 본문 첫 문단을 사용합니다.'}
+                  onChange={event => updateDraft({ summary: event.target.value })} />
+              </div>
             </div>
           </PostEditorCanvas>
 
@@ -362,6 +404,8 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
         <div className="mx-auto max-w-[1500px] px-3 py-1.5">
           <PostCommandBar
             status={draft.status}
+            schedulePublished={uiState.schedulePublished}
+            hasEdit={Boolean(editorHandlers.onDiscardEdit)}
             saving={saving}
             isDirty={isDirty}
             contentStats={contentStats}

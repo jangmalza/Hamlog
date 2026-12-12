@@ -13,6 +13,7 @@ export interface PostDraft {
   publishedAt: string;
   tags: string[];
   series: string;
+  seriesOrder: string;
   featured: boolean;
   cover: string;
   status: PostStatus;

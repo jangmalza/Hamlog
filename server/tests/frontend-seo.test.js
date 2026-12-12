@@ -80,12 +80,12 @@ test('static SEO assets expose RSS discovery without false OG dimensions', async
   assert.match(stylesheet, /\.public-site\s*\{[^}]*--font-body:\s*var\(--font-public\)/s);
   assert.match(stylesheet, /\.prerender-shell\s*\{[^}]*font-family:\s*var\(--font-public\)/s);
   assert.match(stylesheet, /\.prerender-post-grid\s*\{[^}]*display:\s*grid/s);
-  assert.match(stylesheet, /--accent:\s*#2563eb/);
-  assert.match(indexHtml, /name="theme-color" content="#2563eb"/);
+  assert.match(stylesheet, /--accent:\s*#3d755d/);
+  assert.match(indexHtml, /name="theme-color" content="#3d755d"/);
   assert.equal(JSON.parse(manifest).name, 'Hamlog');
-  assert.match(manifest, /"theme_color": "#2563eb"/);
+  assert.match(manifest, /"theme_color": "#3d755d"/);
   assert.match(manifest, /"src": "\/favicon\.svg"/);
-  assert.match(favicon, /fill="#2563eb"/);
+  assert.match(favicon, /fill="#3d755d"/);
 });
 
 test('editor insertion UI reserves H1 for the page title and exposes alt editing', async () => {

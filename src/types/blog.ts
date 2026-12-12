@@ -51,7 +51,7 @@ export type PostSection =
     | { type: 'image'; content: string; alt?: string; caption?: string };
 
 export type PostStatus = 'draft' | 'scheduled' | 'published';
-export type PostRevisionEvent = 'baseline' | 'created' | 'updated' | 'restored';
+export type PostRevisionEvent = 'baseline' | 'created' | 'updated' | 'restored' | 'editing' | 'discarded';
 
 export interface PostSeo {
     title?: string;
@@ -62,18 +62,22 @@ export interface PostSeo {
 }
 
 export interface Post {
+    /** Private working copy, present only in authenticated editor reads. */
+    editDraft?: Post;
     id: string;
     slug: string;
     /** Server-owned old slugs, reserved for this post and omitted publicly. */
     previousSlugs?: string[];
     title: string;
     summary: string;
+    autoSummary?: boolean;
     /** Read-only SEO description resolved by the public detail/bootstrap API. */
     metaDescription?: string;
     category?: string;
     contentJson?: JSONContent;
     contentHtml?: string;
     publishedAt: string;
+    createdAt?: string;
     updatedAt?: string;
     /** Server-owned trash marker. Restoring removes it and returns a private draft. */
     deletedAt?: string;
@@ -81,6 +85,7 @@ export interface Post {
     purgeRequestedAt?: string;
     tags: string[];
     series?: string;
+    seriesOrder?: number;
     featured?: boolean;
     views?: number;
     cover?: string;
@@ -98,10 +103,11 @@ export interface PostRevision {
     title: string;
     slug: string;
     status: PostStatus;
+    scheduledAt?: string;
 }
 
 export interface PostRevisionDetail extends PostRevision {
     snapshot: Post;
 }
 
-export type PostInput = Omit<Post, 'id' | 'metaDescription' | 'deletedAt' | 'purgeRequestedAt' | 'previousSlugs'>;
+export type PostInput = Omit<Post, 'editDraft' | 'id' | 'metaDescription' | 'deletedAt' | 'purgeRequestedAt' | 'previousSlugs'>;

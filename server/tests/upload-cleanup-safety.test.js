@@ -6,7 +6,8 @@ import { access, mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from
 import request from 'supertest';
 import {
     collectCleanupProtectedFilenames,
-    collectUploadFilenames
+    collectUploadFilenames,
+    collectUploadLinks
 } from '../../src/utils/uploadReferences.ts';
 
 // Never share stores with development or other tests, including parallel runs.
@@ -214,12 +215,33 @@ test('draft reference collection covers structured content, encoded URLs and eve
     const storage = storageOf({
         hamlog_draft_new: JSON.stringify({ draft: { cover: '/uploads/new.webp' } }),
         hamlog_draft_post123: JSON.stringify({ draft: { contentHtml: '<img src="/uploads/other.webp">' } }),
+        // Profile input this browser has not saved: it reopens after a reload.
+        'hamlog-admin-profile-draft': JSON.stringify({
+            base: { profileImage: '/uploads/saved-avatar.webp' },
+            draft: { profileImage: '/uploads/new-avatar.webp', favicon: '/api/images/new-icon.webp?width=64' },
+            // A save whose reply never came may still store this image.
+            pending: ['1k2j3h4g5f6d'],
+            pendingUploads: ['/uploads/sent-avatar.webp']
+        }),
         unrelated: 'not valid JSON'
     });
     assert.deepEqual(collectCleanupProtectedFilenames(draft, storage).sort(), [
-        'bad%ZZ.webp', 'body.webp', 'cover image.webp', 'new.webp', 'other.webp', 'seo.webp'
+        'bad%ZZ.webp', 'body.webp', 'cover image.webp', 'new-avatar.webp', 'new-icon.webp', 'new.webp',
+        'other.webp', 'saved-avatar.webp', 'sent-avatar.webp', 'seo.webp'
     ]);
     assert.deepEqual(collectUploadFilenames('/uploads/.. /uploads/../private /uploads/a%2Fb.webp /uploads/a%5Cb.webp'), []);
+});
+
+test('upload links kept for a save keep the same files out of cleanup', () => {
+    const profile = {
+        profileImage: 'https://blog.example/uploads/cover%20image.webp',
+        favicon: '/api/images/icon.webp?width=64',
+        description: 'see /uploads/inline.png and /uploads/bad%ZZ.webp',
+        stack: ['/avatar.jpg', '/uploads/inline.png']
+    };
+    const links = collectUploadLinks(profile);
+    assert.deepEqual(links, ['/uploads/cover%20image.webp', '/api/images/icon.webp', '/uploads/inline.png', '/uploads/bad%ZZ.webp']);
+    assert.deepEqual(collectUploadFilenames(links).sort(), collectUploadFilenames(profile).sort());
 });
 
 test('draft protection fails closed when storage or a recovery copy cannot be read', () => {
@@ -230,4 +252,24 @@ test('draft protection fails closed when storage or a recovery copy cannot be re
     };
     assert.throws(() => collectCleanupProtectedFilenames({}, blockedStorage), /정리를 중단/);
     assert.throws(() => collectCleanupProtectedFilenames({}, storageOf({ hamlog_draft_new: '{broken' })), /정리를 중단/);
+});
+
+test('cleanup treats resized image URLs from public pages as references', async () => {
+    for (const filename of ['copied.webp', 'srcset.webp', 'encoded name.webp', 'unused.webp']) await oldUpload(filename);
+    await writeJson(postsFilePath, [{
+        status: 'published',
+        // Copied from a rendered post: the resizing endpoint, not /uploads/.
+        contentJson: { content: [{ type: 'image', attrs: { src: '/api/images/copied.webp?width=960' } }] },
+        contentHtml: '<img srcset="https://blog.example/api/images/srcset.webp?width=480 480w, /api/images/encoded%20name.webp?width=960 960w">'
+    }]);
+
+    const scan = await scanUnusedUploads([]);
+    assert.deepEqual(scan.unused.map(file => file.filename), ['unused.webp']);
+    const result = await deleteUnusedUploads(['copied.webp', 'srcset.webp', 'encoded name.webp', 'unused.webp'], []);
+    assert.deepEqual(result.deleted.map(file => file.filename), ['unused.webp']);
+
+    assert.deepEqual(
+        collectUploadFilenames('<img src="/admin/api/images/draft.webp?width=320"> /api/images/../secret').sort(),
+        ['draft.webp']
+    );
 });

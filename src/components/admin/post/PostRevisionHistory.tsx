@@ -13,7 +13,7 @@ interface Props {
   onRestoreRevision: (id: string) => void;
 }
 
-const eventLabels = { created: '생성', updated: '저장', restored: '복구', baseline: '이전 상태' };
+const eventLabels = { editing: '수정 초안', discarded: '초안 폐기', created: '생성', updated: '저장', restored: '복구', baseline: '이전 상태' };
 const formatDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('ko-KR');

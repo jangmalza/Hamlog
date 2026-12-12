@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Post } from '../../../types/blog';
+import { formatSiteDate, getSiteTimeZone } from '../../../utils/siteTime';
 import { fetchTrashedPosts, permanentlyDeletePost, restoreTrashedPost } from '../../../api/postApi';
 
 interface Props {
   onClose: () => void;
   onRestored: (post: Post) => void;
+  onEdit: (post: Post) => void;
   onDeleted: (id: string) => void;
 }
 
-export default function PostTrashDialog({ onClose, onRestored, onDeleted }: Props) {
+export default function PostTrashDialog({ onClose, onRestored, onEdit, onDeleted }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
   const requestRef = useRef<AbortController | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [query, setQuery] = useState('');
+  const [day, setDay] = useState('');
+  const [restoredPost, setRestoredPost] = useState<Post | null>(null);
+  const matches = posts.filter(post => {
+    if (day && (!post.deletedAt || !Number.isFinite(Date.parse(post.deletedAt)) || formatSiteDate(Date.parse(post.deletedAt)) !== day)) return false;
+    return [post.title, post.slug].some(value => value?.toLowerCase().includes(query.trim().toLowerCase()));
+  });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
@@ -67,6 +76,7 @@ export default function PostTrashDialog({ onClose, onRestored, onDeleted }: Prop
       } else {
         const restored = await restoreTrashedPost(post);
         onRestored(restored);
+        setRestoredPost(restored);
         setNotice('글을 비공개 초안으로 복원했습니다. 글 목록에서 확인한 뒤 발행해 주세요.');
       }
       setPosts(current => current.filter(item => item.id !== post.id));
@@ -113,13 +123,22 @@ export default function PostTrashDialog({ onClose, onRestored, onDeleted }: Prop
         </div>
         <p className="text-sm leading-6 text-[var(--text-muted)]">휴지통의 글은 공개되지 않습니다. 영구삭제를 요청하기 전에는 자동으로 삭제하지 않으며, 복원하면 비공개 초안으로 돌아옵니다. 영구삭제가 시작된 글은 복원할 수 없고, 중단된 정리는 재시도하거나 서버 재시작 시 이어서 처리합니다.</p>
         <button type="button" onClick={() => void refresh()} disabled={loading || Boolean(busyId)} className={buttonClass}>휴지통 새로고침</button>
+        {posts.length > 0 && <div className="flex flex-wrap gap-2 text-sm">
+          <input aria-label="휴지통 검색" placeholder="제목 또는 슬러그 검색" value={query} disabled={Boolean(busyId)}
+            onChange={e => { setQuery(e.target.value); setDeleteTarget(null); }} className={buttonClass + ' min-w-0 flex-1 bg-transparent'} />
+          <label className="flex items-center gap-2">삭제일
+            <input type="date" value={day} disabled={Boolean(busyId)} onChange={e => { setDay(e.target.value); setDeleteTarget(null); }} className={buttonClass + ' bg-transparent'} />
+          </label>
+        </div>}
+        {restoredPost && <button type="button" className={buttonClass} disabled={Boolean(busyId)} onClick={() => onEdit(restoredPost)}>복원한 글 편집</button>}
         {error && <p role="alert" className="break-words text-sm text-red-600 dark:text-red-300">{error}</p>}
         {notice && <p role="status" className="text-sm text-[var(--accent-strong)]">{notice}</p>}
         {loading ? <p role="status">휴지통을 불러오는 중입니다.</p> : posts.length === 0 && !error ? <p className="py-5 text-sm text-[var(--text-muted)]">휴지통이 비어 있습니다.</p> : (
           <ul className="space-y-3">
-            {posts.map(post => <li key={post.id} className="space-y-3 rounded-lg border border-[color:var(--border)] p-3">
+            {posts.length > 0 && !matches.length && <li>조건에 맞는 글이 없습니다.</li>}
+            {matches.map(post => <li key={post.id} className="space-y-3 rounded-lg border border-[color:var(--border)] p-3">
               <h3 className="break-words text-sm font-semibold">{post.title}</h3>
-              <p className="text-xs text-[var(--text-muted)]">휴지통 이동: {post.deletedAt ? new Date(post.deletedAt).toLocaleString('ko-KR') : '알 수 없음'}</p>
+              <p className="text-xs text-[var(--text-muted)]">휴지통 이동: {post.deletedAt ? new Date(post.deletedAt).toLocaleString('ko-KR', { timeZone: getSiteTimeZone() }) : '알 수 없음'}</p>
               {Object.hasOwn(post, 'purgeRequestedAt') && <p className="text-sm text-red-600 dark:text-red-300">영구삭제 정리가 완료되지 않았습니다. 일부 데이터가 이미 삭제되었으므로 복원할 수 없습니다. 영구삭제를 재시도해 주세요.</p>}
               {uncertainDeletionIds.has(post.id) && <p className="text-sm text-red-600 dark:text-red-300">삭제 요청의 결과를 확인하지 못했습니다. 휴지통을 새로고침한 뒤 진행해 주세요.</p>}
               <div className="flex flex-wrap gap-2">

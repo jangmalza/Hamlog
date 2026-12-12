@@ -129,7 +129,7 @@ test('desktop side tool and post list open and close without losing edits', asyn
     expect(Math.abs((originalEditorBox.x + originalEditorBox.width / 2) - 800), '글쓰기 영역은 화면 가운데에 온다').toBeLessThan(2);
     await title.fill('접어도 유지되는 작업 중 제목');
     await editor.fill('접어도 유지되는 작업 중 본문');
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
 
     await choosePostMenuItem(page, '목차');
     await expectPanels(page, false, true);
@@ -176,7 +176,7 @@ test('mobile new-post action protects unsaved edits and opens a blank draft afte
     const editor = page.locator('.ProseMirror');
     await title.fill('아직 저장하지 않은 모바일 제목');
     await editor.fill('아직 저장하지 않은 모바일 본문');
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
     let dismissedMessage = '';
     page.once('dialog', async dialog => {
       dismissedMessage = dialog.message();
@@ -263,7 +263,7 @@ test('workspace controls reflect actual panels when crossing mobile and desktop 
       const commands = page.getByTestId('post-command-bar');
       expect(await commands.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       await expect(commands.getByRole('button', { name: '초안 저장', exact: true })).toBeInViewport({ ratio: 1 });
-      await expect(commands.getByRole('button', { name: '완료', exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(commands.getByRole('button', { name: '발행 설정', exact: true })).toBeInViewport({ ratio: 1 });
       await postMenu(page).click();
       await expect(page.getByRole('button', { name: '새 글 작성', exact: true })).toBeInViewport({ ratio: 1 });
       await page.keyboard.press('Escape');
@@ -315,7 +315,7 @@ test('the cover is set by address and cleared in the publish sheet', async ({ pa
   await page.setViewportSize({ width: 1280, height: 900 });
   const post = await openWorkspace(page);
   try {
-    await page.getByRole('button', { name: '완료', exact: true }).click();
+    await page.getByRole('button', { name: '발행 설정', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: '발행 설정' });
     const address = sheet.getByLabel('대표 이미지 주소', { exact: true });
     const clear = sheet.getByRole('button', { name: '대표 이미지 지우기', exact: true });
@@ -327,16 +327,22 @@ test('the cover is set by address and cleared in the publish sheet', async ({ pa
     await expect(address).toBeFocused();
     await address.fill('/uploads/address-cover.webp');
     await expect(sheet.getByRole('img', { name: '대표 이미지', exact: true })).toHaveAttribute('src', '/uploads/address-cover.webp');
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
 
     await clear.click();
     await expect(sheet.getByRole('img', { name: '대표 이미지', exact: true })).toHaveCount(0);
     await expect(sheet.getByText('대표이미지 추가', { exact: true })).toBeVisible();
     await expect(address).toHaveCount(0);
     await expect(clear).toHaveCount(0);
+    await sheet.getByRole('button', { name: '주소로 넣기', exact: true }).click();
+    await address.fill('/uploads/cancelled.webp');
+    await sheet.getByRole('button', { name: '취소', exact: true }).click();
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: '발행 설정', exact: true }).click();
+    await expect(sheet.getByText('대표이미지 추가', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
   } finally {
     await deleteWorkspacePost(page, post.id);
   }

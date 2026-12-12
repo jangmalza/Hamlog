@@ -17,6 +17,21 @@ const withoutIdentityFields = ({ titleSuffix, keywords, ...profile }) => {
     return profile;
 };
 
+test('a site URL is stored in a form that reads back the same', () => {
+    for (const [input, expected] of [
+        ['https://blog.example.test/', 'https://blog.example.test'],
+        ['https://blog.example.test /', 'https://blog.example.test'],
+        ['https://blog.example.test/ /', 'https://blog.example.test'],
+        ['https://blog.example.test/path\u3000/', 'https://blog.example.test/path'],
+        ['  https://blog.example.test//\t', 'https://blog.example.test']
+    ]) {
+        const stored = normalizeProfile(mergeProfile(normalizeProfile(defaultProfile), { siteUrl: input }));
+        assert.equal(stored.siteUrl, expected, JSON.stringify(input));
+        // A read normalizes the stored profile again.
+        assert.deepEqual(normalizeProfile(stored), stored);
+    }
+});
+
 test('profiles saved before identity fields existed keep the previously rendered title and keywords', async () => {
     await writeProfile(withoutIdentityFields({
         ...defaultProfile,

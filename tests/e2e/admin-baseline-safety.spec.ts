@@ -176,6 +176,6 @@ test('HTML-only legacy recovery for an existing JSON post preserves and restores
   await expect(page.getByPlaceholder('제목을 입력하세요')).toHaveValue(serverPost.title);
   await expect(page.locator('.ProseMirror')).toContainText(recoveryText);
   await expect(page.locator('.ProseMirror')).not.toContainText(serverText);
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
   expect(writes).toBe(0);
 });

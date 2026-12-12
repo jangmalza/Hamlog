@@ -46,7 +46,7 @@ export const compareRevisionParagraphs = (previous: string, current: string) => 
 
 const metadataFields = [
   ['title', '제목'], ['slug', '주소'], ['summary', '요약'], ['category', '카테고리'],
-  ['tags', '태그'], ['series', '시리즈'], ['featured', '추천 글'], ['cover', '대표 이미지'],
+  ['tags', '태그'], ['series', '시리즈'], ['seriesOrder', '시리즈 순서'], ['featured', '추천 글'], ['cover', '대표 이미지'],
   ['status', '발행 상태'], ['publishedAt', '발행일'], ['scheduledAt', '예약일'],
   ['seoTitle', 'SEO 제목'], ['seoDescription', 'SEO 설명'], ['seoOgImage', '공유 이미지'],
   ['seoCanonicalUrl', '대표 URL'], ['seoKeywords', 'SEO 키워드']

@@ -79,7 +79,16 @@ export const searchPosts = async (req, res) => {
             }
         }
 
-        results.sort(compareSearchResults);
+        // A series page follows its explicit order before pagination.
+        // Full-text searches still rank by relevance.
+        if (seriesName && !query && results.some(({ post }) => post.seriesOrder)) {
+            results.sort((a, b) =>
+                (a.post.seriesOrder ?? Infinity) - (b.post.seriesOrder ?? Infinity)
+                || Date.parse(a.post.publishedAt) - Date.parse(b.post.publishedAt)
+                || compareSearchResults(a, b));
+        } else {
+            results.sort(compareSearchResults);
+        }
 
         return respond(results.map(result => result.post));
     } catch (error) {

@@ -182,3 +182,19 @@ test('publication quality audit supports legacy HTML-only content', () => {
   );
   assert.equal(audit.items.find(item => item.id === 'image-alt')?.status, 'warning');
 });
+
+test('publication quality audit flags a schedule that has already passed', () => {
+  const now = Date.parse('2026-12-10T12:00:00.000Z');
+  const past = new Date(now - 60 * 60 * 1000);
+  const local = new Date(past.getTime() - past.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const requiredDetail = audit => audit.items.find(item => item.id === 'required-fields')?.detail ?? '';
+
+  const pastAudit = auditPostQuality(createDraft({ scheduledAt: local }), 'scheduled', { now });
+  assert.match(requiredDetail(pastAudit), /예약 시간이 이미 지났습니다/);
+
+  const keptAudit = auditPostQuality(createDraft({ scheduledAt: local }), 'scheduled', {
+    now,
+    savedScheduledAt: past.toISOString()
+  });
+  assert.doesNotMatch(requiredDetail(keptAudit), /예약 시간/);
+});

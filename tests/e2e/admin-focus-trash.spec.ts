@@ -55,7 +55,7 @@ for (const width of [320, 390, 1600]) {
     await expect(title).toHaveValue(post.title);
     await title.fill('집중해 작성 중인 제목');
     await editor.fill('아직 서버에 저장하지 않은 본문');
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
     await expect(page.getByTestId('browser-save-status')).toContainText('브라우저 임시 저장됨');
     await expect(page.getByTestId('browser-save-status')).toBeHidden();
     await page.getByLabel('저장 상태 상세', { exact: true }).click();

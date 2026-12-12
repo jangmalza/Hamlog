@@ -28,17 +28,17 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
         <header>
             <PublicNavigation profile={profile} />
 
-            <div className="mx-auto max-w-6xl px-4 py-9 sm:py-12">
-                <div className="grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.65fr)] lg:gap-10">
-                    <section className="min-w-0">
+            <div className="border-b border-[color:var(--border)] bg-[var(--home-intro)]">
+                <div className="mx-auto grid max-w-6xl items-center gap-5 px-4 py-7 sm:py-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.7fr)] lg:gap-10 lg:py-12">
+                    <section className="min-w-0 [overflow-wrap:anywhere]">
                         <h1 className="max-w-3xl break-keep font-display text-[1.65rem] font-bold leading-[1.3] tracking-[-0.035em] text-[var(--text)] sm:text-[2rem] lg:text-[2.25rem]">
                             {profile.tagline}
                         </h1>
-                        <p className="mt-4 max-w-2xl break-keep text-sm leading-7 text-[var(--text-muted)] sm:text-base">
+                        <p className="mt-2.5 max-w-2xl break-keep text-sm leading-7 text-[var(--text-muted)] sm:text-base">
                             {profile.description}
                         </p>
 
-                        <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">
+                        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
                             <dl className="flex items-center" aria-label="블로그 현황">
                                 <div className="flex items-baseline gap-2 pr-5">
                                     <dt className="text-xs text-[var(--text-muted)]">글</dt>
@@ -57,7 +57,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
                             {profile.display.showEmail && profile.email && (
                                 <a
                                     href={`mailto:${profile.email}`}
-                                    className="ml-auto inline-flex min-h-11 items-center border-b border-[color:var(--text)] text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent-strong)] hover:text-[var(--accent-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
+                                    className="inline-flex min-h-10 items-center text-xs font-semibold text-[var(--accent-strong)] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
                                 >
                                     이메일로 연락하기
                                     <span className="ml-2" aria-hidden="true">&rarr;</span>
@@ -67,22 +67,26 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
                     </section>
 
                     <aside
-                        className="lg:pl-8"
+                        className="min-w-0 border-t border-[color:var(--border)] pt-4 [overflow-wrap:anywhere] lg:border-l lg:border-t-0 lg:py-3 lg:pl-9"
                         aria-label="작성자 정보"
                     >
                         <div className="flex items-center gap-3.5">
-                            {profile.display.showProfileImage && displayProfileImage && (
+                            {profile.display.showProfileImage && (displayProfileImage ? (
                                 <img
                                     src={displayProfileImage}
                                     alt={`${profile.name} 프로필 사진`}
-                                    className="angular-control h-14 w-14 shrink-0 object-cover"
+                                    className="size-11 shrink-0 rounded-full object-cover sm:size-14"
                                     width={56}
                                     height={56}
                                     loading="eager"
                                     decoding="async"
                                     fetchPriority="auto"
                                 />
-                            )}
+                            ) : (
+                                <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--accent)] font-display text-xl font-semibold text-[var(--on-accent)] sm:size-14 sm:text-2xl">
+                                    {Array.from(profile.name.trim())[0]?.toUpperCase()}
+                                </span>
+                            ))}
                             <div className="min-w-0">
                                 <p className="truncate font-display text-base font-bold text-[var(--text)]">
                                     {profile.name}
@@ -97,7 +101,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
                         </div>
 
                         {profile.display.showNow && profile.now && (
-                            <div className="mt-5">
+                            <div className="mt-3">
                                 <p className="text-[11px] text-[var(--text-muted)]">
                                     현재
                                 </p>
@@ -106,7 +110,7 @@ export const HomeHeader = ({ profile, postCount, categoryCount }: HomeHeaderProp
                         )}
 
                         {profile.display.showStack && profile.stack.length > 0 && (
-                            <div className="mt-5">
+                            <div className="mt-3">
                                 <p className="text-[11px] text-[var(--text-muted)]">
                                     주력 스택
                                 </p>

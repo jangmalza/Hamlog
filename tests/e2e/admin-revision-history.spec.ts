@@ -261,15 +261,65 @@ test('restore sends the server version and preserves typing made while restore i
   await expect(page.getByText('서버의 저장본은 복구했지만 새 입력은 덮어쓰지 않았습니다. 최신 저장본을 확인해 주세요.', { exact: true })).toBeVisible();
   await expect(title).toHaveValue('복구 중 입력한 최신 제목');
   await expect(editor).toHaveText('복구 중 입력한 최신 본문');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(id => {
     const raw = localStorage.getItem(`hamlog_draft_${id}`);
     return raw ? JSON.parse(raw).draft.title : null;
   }, post.id)).toBe('복구 중 입력한 최신 제목');
   await editor.press('Control+s');
   await expect.poll(() => saveRequests).toBe(1);
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeHidden();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeHidden();
   expect(post.title).toBe('복구 중 입력한 최신 제목');
   expect(JSON.stringify(post.contentJson)).toContain('복구 중 입력한 최신 본문');
   expect(restoreRequests).toBe(1);
 });
+
+const keptNote = '이 리비전의 예약 시간은 이미 지나서 공개 상태와 발행일은 지금 그대로 두었습니다.';
+const scheduleCases = [
+  { name: 'applied', restoredStatus: 'published', typeWhilePending: false, notice: `리비전을 복구했습니다. ${keptNote}` },
+  {
+    name: 'kept behind newer input', restoredStatus: 'published', typeWhilePending: true,
+    notice: `서버의 저장본은 복구했지만 새 입력은 덮어쓰지 않았습니다. ${keptNote} 최신 저장본을 확인해 주세요.`
+  },
+  { name: 'schedule restored', restoredStatus: 'scheduled', typeWhilePending: false, notice: '리비전을 복구했습니다.' }
+] as const;
+
+for (const [index, scenario] of scheduleCases.entries()) {
+  test(`restoring a scheduled revision says when its passed schedule was not applied: ${scenario.name}`, async ({ page }) => {
+    await login(page);
+    const post = { ...fixturePost(`revision-schedule-${index}`, '예약 복구 현재 글'), status: 'published' };
+    const scheduledAt = '2026-09-01T00:00:00.000Z';
+    const revisions = revisionsFor(post, 1).map(revision => ({ ...revision, status: 'scheduled', scheduledAt }));
+    const detail = detailFor(post, revisions[0]);
+    detail.snapshot = { ...detail.snapshot, status: 'scheduled', scheduledAt } as typeof detail.snapshot;
+    let release = () => {};
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/posts**', async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'GET' && path === '/api/posts') return route.fulfill({ json: { posts: [post], total: 1 } });
+      if (request.method() === 'GET' && path === `/api/posts/${post.id}/revisions`) return route.fulfill({ json: revisions });
+      if (request.method() === 'GET' && path.endsWith(`/${revisions[0].id}`)) return route.fulfill({ json: detail });
+      if (request.method() === 'POST' && path.endsWith(`/${revisions[0].id}/restore`)) {
+        await pending;
+        // The server keeps the publishing state when the schedule has passed.
+        const restored = scenario.restoredStatus === 'published'
+          ? { ...detail.snapshot, status: 'published', scheduledAt: undefined }
+          : { ...detail.snapshot, status: 'scheduled', scheduledAt };
+        return route.fulfill({ json: { ...restored, updatedAt: '2026-09-12T03:00:00.000Z' } });
+      }
+      if (request.method() !== 'GET') return route.fulfill({ status: 500, json: { error: 'Unexpected revision mutation' } });
+      return route.continue();
+    });
+    await page.goto(`/admin?section=posts&post=${post.id}`);
+    await openHistory(page);
+    await page.getByRole('button', { name: '미리보기 및 비교', exact: true }).click();
+    page.on('dialog', dialog => { void dialog.accept(); });
+    await page.getByLabel('저장 이력 비교', { exact: true }).getByRole('button', { name: '이 리비전 복구', exact: true }).click();
+    if (scenario.typeWhilePending) {
+      await page.getByPlaceholder('제목을 입력하세요').fill('복구 중 입력한 제목');
+    }
+    release();
+    await expect(page.getByText(scenario.notice, { exact: true })).toBeVisible();
+  });
+}

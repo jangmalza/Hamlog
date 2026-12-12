@@ -1,130 +1,97 @@
-import React, { useState } from 'react';
-import type { CategoryNode } from '../utils/categoryTree';
+import { useId, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { getCategoryPath, type CategoryNode, type CategoryTreeResult } from '../utils/categoryTree';
 import { normalizeCategoryKey } from '../utils/category';
 
 interface CategorySidebarProps {
-    categoryTree: {
-        roots: CategoryNode[];
-        allNames: string[];
-        totalCount: number;
-        hasNew: boolean;
-        nodesByKey: Map<string, CategoryNode>;
-    };
+    categoryTree: CategoryTreeResult;
     selectedCategory: string | null;
     onSelectCategory: (category: string | null) => void;
 }
 
-export const CategorySidebar: React.FC<CategorySidebarProps> = ({
-    categoryTree,
-    selectedCategory,
-    onSelectCategory,
-}) => {
-    const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
 
-    const toggleCategory = (id: string) => {
-        setExpandedCategories(prev => {
-            const current = prev[id];
-            return { ...prev, [id]: current === undefined ? true : !current };
-        });
+export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCategory }: CategorySidebarProps) => {
+    const panelId = useId();
+    const trigger = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+    const selected = selectedCategory ? categoryTree.nodesByKey.get(normalizeCategoryKey(selectedCategory)) : undefined;
+    const path = selected ? getCategoryPath(selected, categoryTree.nodesById) : [];
+
+    const close = () => {
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
     };
 
-    const renderCategoryNode = (node: CategoryNode, depth: number) => {
-        const hasChildren = node.children.length > 0;
-        const isExpanded = expandedCategories[node.id] ?? false;
-        const isActive =
-            selectedCategory &&
-            normalizeCategoryKey(selectedCategory) === normalizeCategoryKey(node.name);
-        const paddingLeft = depth * 14;
+    const renderOption = (node?: CategoryNode) => {
+        const active = node ? selected?.id === node.id : !selectedCategory;
+        const name = node?.name ?? '분류 전체보기';
+        return (
+            <button type="button" aria-pressed={active} title={name}
+                onClick={() => {
+                    if (open) close();
+                    onSelectCategory(active ? null : node?.name ?? null);
+                }}
+                className={`flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors lg:min-h-10 ${focus} ${active
+                    ? 'bg-[var(--accent)] font-semibold text-[var(--on-accent)]'
+                    : 'text-[var(--text)] hover:bg-[var(--accent-soft)]'}`}>
+                <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{name}</span>
+                    {(node?.hasNew ?? categoryTree.hasNew) && (
+                        <span aria-label="새 글" className={`size-1.5 shrink-0 rounded-full ${active ? 'bg-current' : 'bg-[var(--accent)]'}`} />
+                    )}
+                </span>
+                <span className={`text-xs tabular-nums ${active ? '' : 'text-[var(--text-muted)]'}`}>
+                    {node?.count ?? categoryTree.totalCount}
+                </span>
+            </button>
+        );
+    };
 
+    const renderNode = (node: CategoryNode, depth: number) => {
+        const hasChildren = node.children.length > 0;
+        const isExpanded = expanded[node.id] ?? path.includes(node.name);
         return (
             <li key={node.id}>
-                <div className="flex items-center gap-2" style={{ paddingLeft }}>
-                    {hasChildren ? (
-                        <button
-                            type="button"
-                            onClick={() => toggleCategory(node.id)}
-                            className="-m-1 flex h-6 w-6 items-center justify-center rounded-sm text-[var(--text-muted)]"
-                            aria-label={`${node.name} 하위 카테고리`}
-                            aria-expanded={isExpanded}
-                        >
-                            <svg
-                                className={`h-3 w-3 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                            >
-                                <path d="M9 6l6 6-6 6" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
+                <div className="flex items-center" style={{ paddingLeft: Math.min(depth, 4) * 12 }}>
+                    {renderOption(node)}
+                    {hasChildren && (
+                        <button type="button" aria-expanded={isExpanded} aria-label={`${node.name} 하위 카테고리`}
+                            onClick={() => setExpanded(previous => ({ ...previous, [node.id]: !isExpanded }))}
+                            className={`grid size-11 shrink-0 place-items-center rounded-md text-[var(--text-muted)] hover:bg-[var(--accent-soft)] lg:size-9 ${focus}`}>
+                            <ChevronRight aria-hidden="true" size={16} className={isExpanded ? 'rotate-90' : ''} />
                         </button>
-                    ) : (
-                        <span className="h-4 w-4" />
                     )}
-                    <button
-                        type="button"
-                        onClick={() => onSelectCategory(isActive ? null : node.name)}
-                        className={`flex flex-1 items-center justify-between rounded px-2 py-1.5 text-[13px] transition-colors ${isActive
-                            ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text)]'
-                            : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                            }`}
-                    >
-                        <span className="flex min-w-0 items-center gap-2">
-                            <span className="truncate">{node.name}</span>
-                            {node.hasNew && (
-                                <span className="angular-chip inline-flex h-4 w-4 items-center justify-center rounded-md bg-[var(--accent)] text-[10px] font-semibold text-[var(--on-accent)]">
-                                    N
-                                </span>
-                            )}
-                        </span>
-                        <span className="text-xs font-normal tabular-nums text-[var(--text-muted)]">{node.count}</span>
-                    </button>
                 </div>
                 {hasChildren && isExpanded && (
-                    <ul className="mt-0.5 space-y-0.5">
-                        {node.children.map(child => renderCategoryNode(child, depth + 1))}
-                    </ul>
+                    <ul>{node.children.map(child => renderNode(child, depth + 1))}</ul>
                 )}
             </li>
         );
     };
 
     return (
-        <aside className="space-y-3">
-            <div className="lg:sticky lg:top-6">
-                <div className="flex items-center justify-between px-2">
-                    <p className="text-xs text-[var(--text-muted)]">
-                        카테고리
-                    </p>
-                    <span className="text-xs text-[var(--text-muted)]">
-                        {categoryTree.allNames.length}개
-                    </span>
+        <aside aria-label="글 카테고리" className="min-w-0">
+            <div className="rounded-lg bg-[var(--surface-muted)] lg:sticky lg:top-6 lg:p-3"
+                onKeyDown={event => { if (open && event.key === 'Escape') close(); }}>
+                <button type="button" ref={trigger} aria-expanded={open} aria-controls={panelId}
+                    onClick={() => setOpen(value => !value)}
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm lg:hidden ${focus}`}>
+                    <span className="font-semibold">카테고리</span>
+                    <span className="ml-auto truncate text-[var(--accent-strong)]">{selectedCategory || '분류 전체보기'}</span>
+                    <ChevronDown size={16} aria-hidden="true" className={`shrink-0 ${open ? 'rotate-180' : ''}`} />
+                </button>
+                <div className="mb-3 hidden items-center justify-between px-3 pt-1.5 lg:flex">
+                    <h3 className="font-display text-base font-bold">카테고리</h3>
+                    <span className="text-xs text-[var(--text-muted)]">{categoryTree.allNames.length}개</span>
                 </div>
-                <div className="mt-2 space-y-0.5">
-                    <button
-                        type="button"
-                        onClick={() => onSelectCategory(null)}
-                        className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-[13px] transition-colors ${selectedCategory === null
-                            ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text)]'
-                            : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                            }`}
-                    >
-                        <span className="flex items-center gap-2">
-                            <span>분류 전체보기</span>
-                            {categoryTree.hasNew && (
-                                <span className="angular-chip inline-flex h-4 w-4 items-center justify-center rounded-md bg-[var(--accent)] text-[10px] font-semibold text-[var(--on-accent)]">
-                                    N
-                                </span>
-                            )}
-                        </span>
-                        <span className="text-xs font-normal tabular-nums text-[var(--text-muted)]">{categoryTree.totalCount}</span>
-                    </button>
-                    {categoryTree.roots.length > 0 ? (
-                        <ul className="space-y-0.5">
-                            {categoryTree.roots.map(node => renderCategoryNode(node, 0))}
-                        </ul>
+                <div id={panelId} className={`${open ? 'block' : 'hidden'} space-y-1 px-2 pb-2 lg:block lg:p-0`}>
+                    <div className="flex">{renderOption()}</div>
+                    {categoryTree.roots.length ? (
+                        <ul>{categoryTree.roots.map(node => renderNode(node, 0))}</ul>
                     ) : (
-                        <p className="px-2 text-xs text-[var(--text-muted)]">
-                            등록된 카테고리가 없습니다.
-                        </p>
+                        <p className="px-3 py-2 text-xs text-[var(--text-muted)]">등록된 카테고리가 없습니다.</p>
                     )}
                 </div>
             </div>

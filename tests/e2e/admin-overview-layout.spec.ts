@@ -67,7 +67,7 @@ test('admin theme icons provide direct selection, touch targets, and native keyb
   await page.keyboard.press('ArrowRight');
   await expect(light).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('.admin-compact')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.admin-compact')).toHaveCSS('background-color', 'rgb(245, 243, 237)');
   await page.screenshot({ path: test.info().outputPath('admin-mobile-theme.png') });
 
   for (const width of [320, 390, 640, 768, 1280]) {

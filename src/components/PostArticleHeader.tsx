@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { Post } from '../types/blog';
 
 interface PostArticleHeaderProps {
-  post: Pick<Post, 'title' | 'summary' | 'tags'>;
+  post: Pick<Post, 'title' | 'summary' | 'autoSummary' | 'tags'>;
   readOnly?: boolean;
   children?: ReactNode;
 }
@@ -19,9 +19,11 @@ export default function PostArticleHeader({ post, readOnly = false, children }: 
         {post.title}
       </h1>
 
-      <p className="post-summary mt-3 text-sm leading-7 text-[var(--text-muted)]">
-        {post.summary}
-      </p>
+      {!post.autoSummary && post.summary && post.summary !== '요약이 없습니다.' && (
+        <p className="post-summary mt-3 text-sm leading-7 text-[var(--text-muted)]">
+          {post.summary}
+        </p>
+      )}
 
       {post.tags.length > 0 && (
         <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">

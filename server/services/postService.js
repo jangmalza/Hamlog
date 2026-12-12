@@ -2,11 +2,11 @@ import { randomUUID } from 'crypto';
 import { readPosts, writePosts } from '../models/postModel.js';
 import {
     buildPostRevision,
-    readPostRevisions
+    readPostRevisions, writePostRevisions, readPostRevisionFile
 } from '../models/revisionModel.js';
 import { savePostWithRevisions } from '../models/postSaveModel.js';
 import { createCategoryUnlocked } from './categoryService.js';
-import { normalizePostData } from '../utils/postHelpers.js';
+import { buildRevisionRestoreInput, normalizePostData } from '../utils/postHelpers.js';
 import { filterPublicPosts, findPublicPostBySlug, isPostPublicVisible, isPostTrashed, isPostDeletionPending } from '../utils/postVisibility.js';
 import { aliasesAfterSlugChange, postOwnsSlug, withoutPostAliases } from '../utils/postSlugAliases.js';
 import { normalizePostViews } from '../utils/normalizers/postNormalizers.js';
@@ -20,6 +20,44 @@ import { toPostSummaries } from '../utils/postSummaries.js';
 import { nextPostTimestamp } from '../utils/postVersion.js';
 import { beginPostDeletion } from '../models/postDeletionModel.js';
 import { completePostDeletionUnlocked } from './postDeletionService.js';
+
+// Working copies live only in the private revision store. The public post,
+// its aliases, category, feed and publication date are untouched until apply.
+function editorPost(post, head) {
+    if (!head || head.baseUpdatedAt !== (post.updatedAt ?? '') || head.snapshot?.id !== post.id) return post;
+    if (head.event === 'discarded') return { ...post, updatedAt: head.savedAt };
+    if (head.event !== 'editing') return post;
+    return { ...post, updatedAt: head.savedAt, editDraft: head.snapshot };
+}
+
+async function withEditorCopy(post) {
+    if (post.status === 'draft') return post;
+    const raw = await readPostRevisionFile(post.id);
+    return raw ? editorPost(post, JSON.parse(raw)[0]) : post;
+}
+
+async function editorPosts(posts) {
+    // Bound simultaneous history reads. Each file may contain 25 full documents.
+    const result = [];
+    for (let offset = 0; offset < posts.length; offset += 8) {
+        result.push(...await Promise.all(posts.slice(offset, offset + 8).map(withEditorCopy)));
+    }
+    return result;
+}
+
+async function saveWorkingCopy(existing, revisions, data) {
+    const current = editorPost(existing, revisions[0]);
+    const savedAt = nextPostTimestamp(current);
+    const snapshot = data
+        ? { ...data, id: existing.id, status: 'draft', scheduledAt: undefined, updatedAt: savedAt }
+        : existing;
+    const head = {
+        ...buildPostRevision(snapshot, data ? 'editing' : 'discarded'),
+        baseUpdatedAt: existing.updatedAt ?? '', savedAt
+    };
+    await writePostRevisions(existing.id, [head, ...revisions]);
+    return { success: true, data: editorPost(existing, head) };
+}
 
 const serializeComparablePost = (post) => JSON.stringify(post ?? null);
 
@@ -45,7 +83,8 @@ const toRevisionSummary = (revision) => ({
     event: revision.event,
     title: revision.title || revision.snapshot?.title || '',
     slug: revision.slug || revision.snapshot?.slug || '',
-    status: revision.snapshot?.status ?? revision.status ?? 'draft'
+    status: revision.snapshot?.status ?? revision.status ?? 'draft',
+    scheduledAt: revision.snapshot?.scheduledAt || undefined
 });
 
 const readPostsAndViews = () => Promise.all([readPosts(), readPostViews()]);
@@ -60,7 +99,7 @@ export async function getAllPostsService(includeAll = false, summaryOnly = false
     const visiblePosts = includeAll ? posts.filter(post => !isPostTrashed(post)) : filterPublicPosts(posts);
     return {
         success: true,
-        data: summaryOnly ? toPostSummaries(visiblePosts) : includeAll ? visiblePosts : visiblePosts.map(withoutPostAliases)
+        data: summaryOnly ? toPostSummaries(visiblePosts) : includeAll ? await editorPosts(visiblePosts) : visiblePosts.map(withoutPostAliases)
     };
 }
 
@@ -94,9 +133,11 @@ export async function createPostService(rawData) {
         await createCategoryUnlocked(data.category);
 
         // 4. Create New Post
+        const createdAt = new Date().toISOString();
         const newPost = {
             id: `post-${randomUUID()}`,
-            updatedAt: new Date().toISOString(),
+            createdAt,
+            updatedAt: createdAt,
             ...data
         };
 
@@ -186,12 +227,33 @@ export async function updatePostService(id, rawData) {
         }
         // An explicit empty token supports legacy posts without updatedAt;
         // omitting the token must never bypass concurrent-edit protection.
-        if (rawData.expectedUpdatedAt !== String(existing.updatedAt ?? '')) {
+        const revisions = await readPostRevisions(existing.id);
+        const current = editorPost(existing, revisions[0]);
+        if (rawData.expectedUpdatedAt !== String(current.updatedAt ?? '')) {
             return {
                 success: false,
                 error: '다른 탭 또는 세션에서 글이 먼저 수정되었습니다. 최신 글을 다시 불러온 뒤 저장해 주세요.',
                 code: 'edit_conflict'
             };
+        }
+
+        if (rawData.editAction === 'discard') {
+            if (!current.editDraft) return { success: false, error: '폐기할 수정 초안이 없습니다.', code: 'edit_conflict' };
+            return saveWorkingCopy(existing, revisions, null);
+        }
+        if (rawData.editAction === 'save') {
+            if (existing.status === 'draft') return { success: false, error: '비공개 글은 일반 초안으로 저장해 주세요.', code: 'edit_conflict' };
+            const { error, data } = normalizePostData(
+                { ...rawData, status: 'draft', scheduledAt: '' }, current.editDraft ?? existing
+            );
+            if (error) return { success: false, error, code: 'validation_error' };
+            return saveWorkingCopy(existing, revisions, data);
+        }
+        if (current.editDraft && rawData.editAction !== 'apply') {
+            return { success: false, error: '수정 초안을 먼저 반영하거나 폐기해 주세요.', code: 'edit_conflict' };
+        }
+        if (rawData.editAction && rawData.editAction !== 'apply') {
+            return { success: false, error: '지원하지 않는 저장 방식입니다.', code: 'validation_error' };
         }
 
         // 1. Normalize & Validate Input (merging with existing)
@@ -211,14 +273,13 @@ export async function updatePostService(id, rawData) {
         // 3. Side Effects (Category)
         await createCategoryUnlocked(data.category);
 
-        const revisions = await readPostRevisions(existing.id);
         // 4. Update Post
         const updatedPost = {
             ...existing,
             ...data,
             previousSlugs: aliasesAfterSlugChange(existing, data.slug)
         };
-        updatedPost.updatedAt = nextPostTimestamp(existing);
+        updatedPost.updatedAt = nextPostTimestamp(current);
 
         await saveRevisedPost(allPosts, index, updatedPost, revisions, 'updated');
 
@@ -226,7 +287,8 @@ export async function updatePostService(id, rawData) {
     });
 }
 
-export async function restorePostRevisionService(id, revisionId, rawData = {}) {
+// clock: where the restore reads the time (the system clock; a test passes its own).
+export async function restorePostRevisionService(id, revisionId, rawData = {}, { clock = Date.now } = {}) {
     return runWithDataStoreLock(async () => {
         const [allPosts, views] = await readPostsAndViews();
         const index = allPosts.findIndex(post => post.id === id);
@@ -242,20 +304,29 @@ export async function restorePostRevisionService(id, revisionId, rawData = {}) {
         if (typeof rawData?.expectedUpdatedAt !== 'string') {
             return { success: false, error: '현재 저장본의 버전을 확인한 뒤 복구해 주세요.', code: 'precondition_required' };
         }
-        if (rawData.expectedUpdatedAt !== String(existing.updatedAt ?? '')) {
+        const revisions = await readPostRevisions(existing.id);
+        const current = editorPost(existing, revisions[0]);
+        if (rawData.expectedUpdatedAt !== String(current.updatedAt ?? '')) {
             return { success: false, error: '다른 탭 또는 세션에서 글이 먼저 수정되었습니다. 최신 글을 다시 불러온 뒤 복구해 주세요.', code: 'edit_conflict' };
         }
-        const revisions = await readPostRevisions(id);
         const targetRevision = revisions.find(revision => revision.id === revisionId);
 
         if (!targetRevision?.snapshot) {
             return { success: false, error: '리비전을 찾을 수 없습니다.', code: 'not_found' };
         }
 
-        const { error, data } = normalizePostData(
-            { ...targetRevision.snapshot, id: existing.id },
-            existing
-        );
+        // Restoring a working copy must not unpublish the live post.
+        if (targetRevision.event === 'editing' && existing.status !== 'draft') {
+            const normalized = normalizePostData(targetRevision.snapshot);
+            if (normalized.error) return { success: false, error: normalized.error, code: 'validation_error' };
+            return saveWorkingCopy(existing, revisions, normalized.data);
+        }
+
+        // One clock reading for both checks: a schedule that passes between
+        // them would otherwise be kept and then refused.
+        const now = clock();
+        const { input } = buildRevisionRestoreInput(targetRevision.snapshot, existing, now);
+        const { error, data } = normalizePostData(input, existing, { now });
 
         if (error) {
             return { success: false, error, code: 'validation_error' };
@@ -277,7 +348,7 @@ export async function restorePostRevisionService(id, revisionId, rawData = {}) {
             // revision's alias list or client-controlled metadata.
             previousSlugs: aliasesAfterSlugChange(existing, data.slug)
         };
-        restoredPost.updatedAt = nextPostTimestamp(existing);
+        restoredPost.updatedAt = nextPostTimestamp(current);
 
         await saveRevisedPost(allPosts, index, restoredPost, revisions, 'restored');
 
@@ -285,7 +356,7 @@ export async function restorePostRevisionService(id, revisionId, rawData = {}) {
     });
 }
 
-export async function deletePostService(id) {
+export async function deletePostService(id, ifMatch) {
     return runWithDataStoreLock(async () => {
         const allPosts = await readPostsWithViews();
         const existing = allPosts.find(post => post.id === id);
@@ -293,7 +364,11 @@ export async function deletePostService(id) {
             return { success: false, error: '포스트를 찾을 수 없습니다.', code: 'not_found' };
         }
         if (isPostTrashed(existing)) return { success: true };
-        const deletedAt = nextPostTimestamp(existing);
+        const current = await withEditorCopy(existing);
+        if (ifMatch && ifMatch !== JSON.stringify(current.updatedAt ?? '')) {
+            return { success: false, code: 'edit_conflict', error: '다른 탭에서 수정된 글입니다. 최신 내용을 확인한 뒤 삭제해 주세요.' };
+        }
+        const deletedAt = nextPostTimestamp(current);
         // Keep it private even if an older server that does not know deletedAt is rolled back into service.
         await writePosts(allPosts.map(post => post.id === id ? { ...post, status: 'draft', deletedAt, updatedAt: deletedAt } : post));
         return { success: true };

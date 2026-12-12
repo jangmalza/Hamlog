@@ -5,7 +5,7 @@ import { dataDir, revisionsDir } from '../config/paths.js';
 import { writeFileAtomic, writeJsonAtomic } from '../utils/fsUtils.js';
 
 const MAX_REVISIONS_PER_POST = 25;
-const VALID_REVISION_EVENTS = new Set(['baseline', 'created', 'updated', 'restored']);
+const VALID_REVISION_EVENTS = new Set(['baseline', 'created', 'updated', 'restored', 'editing', 'discarded']);
 
 const cloneJson = (value) => JSON.parse(JSON.stringify(value));
 
@@ -33,6 +33,7 @@ const normalizeRevision = (revision) => {
             ? revision.savedAt
             : new Date().toISOString(),
         event: normalizeRevisionEvent(revision.event),
+        ...(typeof revision.baseUpdatedAt === 'string' ? { baseUpdatedAt: revision.baseUpdatedAt } : {}),
         title: typeof revision.title === 'string' ? revision.title : snapshot?.title || '',
         slug: typeof revision.slug === 'string' ? revision.slug : snapshot?.slug || '',
         status: snapshot?.status ?? revision.status ?? 'draft',
