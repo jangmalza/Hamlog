@@ -61,6 +61,7 @@ const normalizeStoredDraft = (
             ? merged.tags.filter((tag): tag is string => typeof tag === 'string')
             : fallback.tags,
         series: stringValue(merged.series, fallback.series),
+        seriesOrder: stringValue(merged.seriesOrder, fallback.seriesOrder),
         featured: typeof merged.featured === 'boolean' ? merged.featured : fallback.featured,
         cover: stringValue(merged.cover, fallback.cover),
         status: validStatuses.has(String(merged.status)) ? merged.status : fallback.status,
@@ -99,6 +100,7 @@ const getDraftAutosaveSignature = (draft: PostDraft) => JSON.stringify({
     publishedAt: draft.publishedAt,
     tags: draft.tags,
     series: draft.series,
+    seriesOrder: draft.seriesOrder,
     featured: draft.featured,
     cover: draft.cover,
     status: draft.status,

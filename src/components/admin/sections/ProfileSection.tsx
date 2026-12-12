@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import LoadingSpinner from '../../LoadingSpinner';
 import type { SiteMeta } from '../../../data/blogData';
+import { PROFILE_SIGNED_OUT_MESSAGE } from '../../../api/profileApi';
 import { uploadLocalImage } from '../../../api/uploadApi';
 import { SOCIAL_FIELDS } from '../profile/constants';
 import ProfileEditorSections from '../profile/ProfileEditorSections';
@@ -122,7 +123,9 @@ const ProfileSection: React.FC<ProfileSectionProps> = ({
     return (
       <div className="py-8">
         <p className="text-sm text-[var(--text-muted)]">
-          소개 정보를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.
+          {profileError === PROFILE_SIGNED_OUT_MESSAGE
+            ? profileError
+            : '소개 정보를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.'}
         </p>
         <button
           type="button"

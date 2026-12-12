@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { normalizeCategoryKey } from '../../../utils/category';
 import CategoryPicker from '../category/CategoryPicker';
 import type { SidebarFiltersProps } from './types';
@@ -6,6 +6,7 @@ import type { SidebarFiltersProps } from './types';
 const SEARCH_QUERY_MAX_LENGTH = 120;
 
 export default function SidebarFilters({
+  options,
   searchQuery,
   onSearchChange,
   filterStatus,
@@ -18,21 +19,20 @@ export default function SidebarFilters({
   statusFilters,
   quickCategoryNodes
 }: SidebarFiltersProps) {
-  const activeFilterCount = Number(filterStatus !== 'all') + Number(filterCategory !== 'all');
-  const [expanded, setExpanded] = useState(activeFilterCount > 0);
-
-  useEffect(() => {
-    if (activeFilterCount > 0) {
-      setExpanded(true);
-    }
-  }, [activeFilterCount]);
+  const [expanded, setExpanded] = useState(false);
+  const active = [
+    filterStatus === 'all' ? '' : statusFilters.find(item => item.key === filterStatus)?.label,
+    filterCategory === 'all' ? '' : filterCategory
+  ].filter(Boolean).join(' · ');
+  const hasFilters = Boolean(active || options.series || options.review || searchQuery);
 
   return (
     <div className="space-y-3">
       <div className="relative">
         <input
-          type="text"
-          placeholder="제목 또는 슬러그 검색"
+          type="search"
+          placeholder="제목, 본문, 태그, 시리즈 검색"
+          aria-label="글 검색"
           value={searchQuery}
           onChange={event => onSearchChange(event.target.value)}
           maxLength={SEARCH_QUERY_MAX_LENGTH}
@@ -43,18 +43,23 @@ export default function SidebarFilters({
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpanded(value => !value)}
           className="py-2 text-[11px] font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text)]"
         >
-          {expanded ? '필터 숨기기' : `필터 열기${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
+          {expanded ? '필터 숨기기' : '필터 열기'}{!expanded && active && <span className="ml-2 text-[var(--accent-strong)]">{active}</span>}
         </button>
-        {activeFilterCount > 0 && (
+        {hasFilters && (
           <button
             type="button"
             onClick={() => {
               onFilterStatusChange('all');
               onFilterCategoryChange('all');
-              onFilterCategoryIncludeDescendantsChange(false);
+              onFilterCategoryIncludeDescendantsChange(true);
+              onSearchChange('');
+              options.setReview('');
+              options.setSeries('');
+              options.setSort('published');
             }}
             className="text-[11px] font-medium text-[var(--text-muted)] transition hover:text-[var(--text)]"
           >
@@ -70,10 +75,15 @@ export default function SidebarFilters({
               <button
                 key={option.key}
                 type="button"
-                onClick={() => onFilterStatusChange(option.key)}
+                aria-pressed={filterStatus === option.key}
+                onClick={() => {
+                  onFilterStatusChange(option.key);
+                  if (option.key === 'scheduled') options.setSort('scheduled');
+                  else if (options.sort === 'scheduled') options.setSort('published');
+                }}
                 className={`rounded-md px-3 py-2 text-left text-xs font-semibold transition-colors ${
                   filterStatus === option.key
-                    ? 'bg-[var(--surface-muted)] text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >

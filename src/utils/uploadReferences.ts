@@ -1,4 +1,8 @@
-const UPLOAD_URL_PATTERN = /\/uploads\/([^"')\s<>?#]+)/g;
+import { PROFILE_DRAFT_STORAGE_KEY } from './profileDraftStorage.ts';
+
+// Same pattern as the server cleanup scan: direct /uploads/<file> links and the
+// resizing endpoint /api/images/<file>?width=... both keep an upload in use.
+const UPLOAD_URL_PATTERN = /\/(?:uploads|api\/images)\/([^"')\s<>?#]+)/g;
 
 /** Collect only names, keeping draft text out of cleanup requests. */
 export function collectUploadFilenames(value: unknown): string[] {
@@ -27,6 +31,22 @@ export function collectUploadFilenames(value: unknown): string[] {
   return [...filenames];
 }
 
+/** The upload links in a value as written: a copy that keeps them keeps those uploads in use. */
+export function collectUploadLinks(value: unknown): string[] {
+  const links = new Set<string>();
+  const visit = (item: unknown) => {
+    if (typeof item === 'string') {
+      for (const match of item.matchAll(UPLOAD_URL_PATTERN)) links.add(match[0]);
+    } else if (Array.isArray(item)) {
+      item.forEach(visit);
+    } else if (item && typeof item === 'object') {
+      Object.values(item).forEach(visit);
+    }
+  };
+  visit(value);
+  return [...links];
+}
+
 type DraftStorage = Pick<Storage, 'length' | 'key' | 'getItem'>;
 
 export function collectCleanupProtectedFilenames(draft: unknown, storage?: DraftStorage): string[] {
@@ -35,7 +55,8 @@ export function collectCleanupProtectedFilenames(draft: unknown, storage?: Draft
     const filenames = new Set(collectUploadFilenames(draft));
     for (let index = 0; index < draftStorage.length; index += 1) {
       const key = draftStorage.key(index);
-      if (!key?.startsWith('hamlog_draft_')) continue;
+      // Post drafts, and the profile input this browser has not saved yet.
+      if (!key || !(key.startsWith('hamlog_draft_') || key === PROFILE_DRAFT_STORAGE_KEY)) continue;
       const raw = draftStorage.getItem(key);
       if (raw === null) continue;
       collectUploadFilenames(JSON.parse(raw)).forEach(filename => filenames.add(filename));

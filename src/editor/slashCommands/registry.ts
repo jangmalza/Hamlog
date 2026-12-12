@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { API_BASE_URL } from '../../api/client';
+import { fetchLinkPreview } from '../../api/previewApi';
 import { promptForText, showEditorToast } from '../../utils/editorDialog';
 import { DEFAULT_MERMAID_SOURCE, normalizeMermaidSource } from '../../utils/mermaid';
 import { createDefaultImageAlt } from '../utils/imageAlt';
@@ -248,13 +248,7 @@ export const getSlashCommandItems = (): SlashCommandItem[] => [
     async ({ editor, range }, url) => {
       try {
         editor.chain().focus().deleteRange(range).run();
-        const response = await fetch(
-          `${API_BASE_URL}/preview?url=${encodeURIComponent(url)}`,
-          { credentials: 'include' }
-        );
-        if (!response.ok) throw new Error(`Failed to fetch preview (${response.status})`);
-
-        const data = await response.json();
+        const data = await fetchLinkPreview(url);
         editor.chain().focus().setLinkCard(data).run();
       } catch (error) {
         console.error(error);

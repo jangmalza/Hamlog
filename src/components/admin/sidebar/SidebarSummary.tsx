@@ -33,7 +33,7 @@ export default function SidebarSummary({
         type="button"
         onClick={onNew}
         disabled={saving}
-        className="angular-control rounded-lg bg-[var(--text)] px-4 py-2 text-xs font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50"
+        className="angular-control rounded-lg bg-[var(--accent)] dark:bg-[var(--text)] px-4 py-2 text-xs font-semibold text-[var(--on-accent)] dark:text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50"
       >
         새 글
       </button>

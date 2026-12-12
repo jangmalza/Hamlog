@@ -181,3 +181,16 @@ test('query/filter arrays and nested parameters are rejected instead of coerced 
     }
     await request(app).get('/api/search').query({ q: 'x'.repeat(121), page: 1 }).expect(400);
 });
+
+test('explicit series order is applied before paging the series and leaves text searches ranked', async () => {
+    await writePosts([
+        makePost('third', { title: 'needle', seriesOrder: 3 }),
+        makePost('first', { seriesOrder: 1 }),
+        makePost('second', { seriesOrder: 2 }),
+        makePost('legacy')
+    ]);
+    const query = { series: 'Build diary', pageSize: 2 };
+    assert.deepEqual(ids((await search(query)).body.posts), ['first', 'second']);
+    assert.deepEqual(ids((await search({ ...query, page: 2 })).body.posts), ['third', 'legacy']);
+    assert.equal((await search({ ...query, q: 'needle' })).body.posts[0].id, 'third');
+});

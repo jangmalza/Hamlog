@@ -1,3 +1,4 @@
+import type { PostSort, ReviewFilter } from '../../../utils/adminPosts';
 import type { Post, PostStatus } from '../../../data/blogData';
 import type { CategoryNode, CategoryTreeResult } from '../../../utils/categoryTree';
 
@@ -7,7 +8,20 @@ export interface StatusFilterOption {
   count: number;
 }
 
+export interface ListOptions {
+  now: number;
+  editorDirty: boolean;
+  sort: PostSort;
+  setSort: (sort: PostSort) => void;
+  review: ReviewFilter | '';
+  setReview: (field: ReviewFilter | '') => void;
+  series: string;
+  setSeries: (series: string) => void;
+  seriesNames: string[];
+}
+
 export interface AdminSidebarProps {
+  options: ListOptions;
   show: boolean;
   embedded?: boolean;
   searchQuery: string;
@@ -42,6 +56,7 @@ export interface SidebarSummaryProps {
 }
 
 export interface SidebarFiltersProps {
+  options: ListOptions;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   filterStatus: PostStatus | 'all';
@@ -62,6 +77,8 @@ export interface SidebarListHeaderProps {
 }
 
 export interface SidebarPostListProps {
+  options: ListOptions;
+  categories: string[];
   loading: boolean;
   error: string | null;
   onReload: () => void;

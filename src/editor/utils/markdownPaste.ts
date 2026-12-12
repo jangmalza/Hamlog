@@ -143,9 +143,9 @@ const createMarkdownParser = () => {
  * Converts pasted Markdown to editor HTML. The article title is the page's only
  * H1, so the top heading level in the paste starts at H2 and deeper levels stop at H3.
  */
-export const markdownToEditorHtml = (text: string): string => {
+export const markdownToEditorHtml = (text: string, documentMode = false): string => {
   const { parser, setHeadingShift } = createMarkdownParser();
-  if (isSingleLine(text)) {
+  if (!documentMode && isSingleLine(text)) {
     return parser.parseInline(text.trim(), { async: false });
   }
 

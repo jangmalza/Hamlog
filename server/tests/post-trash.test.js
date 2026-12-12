@@ -70,7 +70,7 @@ test('trash hides posts everywhere while retaining body, comments, views, revisi
 
 test('restore is a private draft, keeps history, reserves its URL, and rejects obsolete trash actions', async () => {
   const cookies = await login();
-  const post = await create(cookies, { status: 'scheduled', scheduledAt: '2026-01-01T00:00:00.000Z' });
+  const post = await create(cookies, { status: 'scheduled', scheduledAt: '2099-01-01T00:00:00.000Z' });
   await move(cookies, post.id);
   const [deleted] = await trash(cookies);
   await trusted(request(app).post('/api/posts').set('Cookie', cookies)).send({ title: 'duplicate', slug: post.slug, status: 'draft' }).expect(409);

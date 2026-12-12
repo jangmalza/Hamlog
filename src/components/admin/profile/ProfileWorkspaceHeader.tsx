@@ -54,8 +54,8 @@ const ProfileWorkspaceHeader = ({
         <button
           type="button"
           onClick={onSave}
-          disabled={profileSaving}
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--text)] px-4 py-2 text-xs font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50"
+          disabled={profileSaving || profileLoading}
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] dark:bg-[var(--text)] px-4 py-2 text-xs font-semibold text-[var(--on-accent)] dark:text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50"
         >
           <Save size={14} />
           {profileSaving ? '저장 중...' : '소개 저장'}

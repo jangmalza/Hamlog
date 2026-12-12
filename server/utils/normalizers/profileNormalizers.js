@@ -4,8 +4,10 @@ import { LEGACY_KEYWORDS, LEGACY_TITLE_SUFFIX } from '../siteIdentity.js';
 const SOCIAL_KEYS = ['github', 'linkedin', 'twitter', 'instagram', 'threads', 'telegram'];
 
 // An empty site URL means "not set": SEO URLs then come from SITE_URL.
+// Trailing slashes go with any spaces among them, so a stored URL reads back
+// the same when it is normalized again.
 function normalizeSiteUrl(value) {
-    return normalizeOptionalString(value, '').replace(/\/+$/, '');
+    return normalizeOptionalString(value, '').replace(/[\s/]+$/, '');
 }
 
 export const defaultProfile = {

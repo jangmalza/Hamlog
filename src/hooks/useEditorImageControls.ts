@@ -24,6 +24,7 @@ export const useEditorImageControls = ({
   maxUploadMb,
   uploadLocalImage
 }: UseEditorImageControlsProps) => {
+  const pendingUploads = useRef(0);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -61,6 +62,7 @@ export const useEditorImageControls = ({
       throw new Error(`이미지는 ${maxUploadMb}MB 이하만 가능합니다.`);
     }
 
+    pendingUploads.current += 1;
     setUploadingImage(true);
     const uploadDocumentKey = documentKeyRef.current;
     try {
@@ -77,7 +79,8 @@ export const useEditorImageControls = ({
       if (mountedRef.current) setUploadError(message);
       throw error;
     } finally {
-      if (mountedRef.current) setUploadingImage(false);
+      pendingUploads.current -= 1;
+      if (mountedRef.current && !pendingUploads.current) setUploadingImage(false);
     }
   }, [cleanupCancelledUpload, documentKeyRef, maxUploadMb, uploadLocalImage, validateImageFile]);
 
@@ -214,6 +217,7 @@ export const useEditorImageControls = ({
 
   return {
     fileInputRef,
+    pendingUploads,
     uploadingImage,
     uploadError,
     uploadValidatedImage,

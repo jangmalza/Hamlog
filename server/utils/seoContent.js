@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import { escapeHtml } from './seoHtml.js';
+import { toSiteDateTime } from '../config/timeZone.js';
 import { createHeadingIdAllocator } from './headingAnchors.js';
 
 const MIN_POST_DESCRIPTION_LENGTH = 50;
@@ -338,10 +339,8 @@ export const resolveSeoFavicon = (profile) => {
   return !favicon || favicon === '/avatar.jpg' ? '/favicon.svg' : favicon;
 };
 
-const toDateTime = (value) => {
-  const parsed = new Date(value ?? '');
-  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
-};
+// A post date is a site calendar day; see toSiteDateTime.
+const toDateTime = (value) => toSiteDateTime(value);
 
 const toPostHref = (slug) => `/posts/${encodeURIComponent(String(slug ?? ''))}`;
 
@@ -364,7 +363,7 @@ export const buildHomePrerenderContent = (profile, posts, description) => {
     return `<li class="prerender-post-item"><article><p class="prerender-post-meta">${time}</p><h3><a href="${escapeHtml(toPostHref(post.slug))}">${escapeHtml(post.title)}</a></h3><p>${escapeHtml(post.summary || '')}</p></article></li>`;
   }).join('');
 
-  return `<main class="public-site prerender-shell" data-prerendered="home"><header class="prerender-topbar"><div class="prerender-container"><a class="prerender-brand" href="/">${escapeHtml(siteName)}</a></div></header><div class="prerender-container"><section class="prerender-hero"><h1>${escapeHtml(tagline)}</h1><p>${escapeHtml(visibleDescription)}</p><dl><div><dt>글</dt><dd>${postCount}</dd></div></dl></section><section class="prerender-section" aria-labelledby="recent-posts-heading"><div class="prerender-section-heading"><h2 id="recent-posts-heading">최근 글</h2><span>${postCount}편</span></div>${postItems ? `<ul class="prerender-post-grid">${postItems}</ul>` : '<p class="prerender-empty">아직 공개된 글이 없습니다.</p>'}</section></div></main>`;
+  return `<main class="public-site prerender-shell" data-prerendered="home"><header class="prerender-topbar"><div class="prerender-container"><a class="prerender-brand" href="/">${escapeHtml(siteName)}</a></div></header><div class="prerender-hero-band"><section class="prerender-container prerender-hero"><h1>${escapeHtml(tagline)}</h1><p>${escapeHtml(visibleDescription)}</p><dl><div><dt>글</dt><dd>${postCount}</dd></div></dl></section></div><div class="prerender-container"><section class="prerender-section" aria-labelledby="recent-posts-heading"><div class="prerender-section-heading"><h2 id="recent-posts-heading">최근 글</h2><span>${postCount}편</span></div>${postItems ? `<ul class="prerender-post-grid">${postItems}</ul>` : '<p class="prerender-empty">아직 공개된 글이 없습니다.</p>'}</section></div></main>`;
 };
 
 export const buildPostPrerenderContent = (post, profile, publicPosts, description, baseUrl) => {
@@ -389,7 +388,7 @@ export const buildPostPrerenderContent = (post, profile, publicPosts, descriptio
     ? `<meta itemprop="dateModified" content="${escapeHtml(modifiedAt)}" />`
     : '';
 
-  return `<main class="public-site prerender-shell" data-prerendered="post"><nav class="prerender-topbar" aria-label="사이트"><div class="prerender-container"><a class="prerender-brand" href="/">${escapeHtml(siteName)}</a></div></nav><div class="prerender-container prerender-post-layout"><a class="prerender-back-link" href="/">메인화면으로 돌아가기</a><article><header class="prerender-article-header">${post.category ? `<p class="prerender-category">${escapeHtml(post.category)}</p>` : ''}<h1>${escapeHtml(post.title)}</h1><p>${escapeHtml(post.summary || description)}</p><div class="prerender-post-meta">${dateMarkup}${modifiedMarkup}</div></header><section class="prerender-article-body post-content rich-content" aria-label="본문">${safeArticle || `<p>${escapeHtml(description)}</p>`}</section></article>${relatedLinks ? `<nav class="prerender-related" aria-label="다른 글"><h2>다른 글</h2><ul>${relatedLinks}</ul></nav>` : ''}</div></main>`;
+  return `<main class="public-site prerender-shell" data-prerendered="post"><nav class="prerender-topbar" aria-label="사이트"><div class="prerender-container"><a class="prerender-brand" href="/">${escapeHtml(siteName)}</a></div></nav><div class="prerender-container prerender-post-layout"><a class="prerender-back-link" href="/">메인화면으로 돌아가기</a><article><header class="prerender-article-header">${post.category ? `<p class="prerender-category">${escapeHtml(post.category)}</p>` : ''}<h1>${escapeHtml(post.title)}</h1>${post.autoSummary || post.summary === '요약이 없습니다.' ? '' : `<p>${escapeHtml(post.summary || description)}</p>`}<div class="prerender-post-meta">${dateMarkup}${modifiedMarkup}</div></header><section class="prerender-article-body post-content rich-content" aria-label="본문">${safeArticle || `<p>${escapeHtml(description)}</p>`}</section></article>${relatedLinks ? `<nav class="prerender-related" aria-label="다른 글"><h2>다른 글</h2><ul>${relatedLinks}</ul></nav>` : ''}</div></main>`;
 };
 
 export const buildNotFoundPrerenderContent = () => (

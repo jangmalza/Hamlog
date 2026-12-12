@@ -12,6 +12,7 @@ import {
   SEO_DESCRIPTION_MIN_LENGTH,
   SEO_TITLE_MAX_LENGTH
 } from '../../../utils/postQuality';
+import { formatSiteDate, getSiteTimeZone } from '../../../utils/siteTime';
 import CategoryPicker from '../category/CategoryPicker';
 
 interface PublishDialogProps {
@@ -20,7 +21,12 @@ interface PublishDialogProps {
   categoryTree: CategoryTreeResult;
   status: PostStatus;
   slugTaken: boolean;
+  savedScheduledAt?: string;
   saving: boolean;
+  uploading: boolean;
+  seriesNames: string[];
+  suggestedSummary: string;
+  editingLive: boolean;
   error: string;
   tagInput: string;
   onTagInputChange: (value: string) => void;
@@ -29,6 +35,7 @@ interface PublishDialogProps {
   onRemoveTag: (tag: string) => void;
   onUpdateDraft: (patch: Partial<PostDraft>) => void;
   onClose: () => void;
+  onKeepDraft: () => void;
   onStatusChange: (status: PostStatus) => void;
   onConfirm: () => void | Promise<void>;
   onCoverUpload?: (file: File) => Promise<void>;
@@ -45,6 +52,11 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
   categoryTree,
   status,
   slugTaken,
+  savedScheduledAt,
+  uploading,
+  seriesNames,
+  suggestedSummary,
+  editingLive,
   saving,
   error,
   tagInput,
@@ -54,6 +66,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
   onRemoveTag,
   onUpdateDraft,
   onClose,
+  onKeepDraft,
   onStatusChange,
   onConfirm,
   onCoverUpload
@@ -65,11 +78,47 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
   const coverUrlInputRef = React.useRef<HTMLInputElement>(null);
   const [coverUrlOpen, setCoverUrlOpen] = React.useState(false);
   const [seoOpen, setSeoOpen] = React.useState(false);
+  // The past-schedule check compares with the current time. Keep it current
+  // while the sheet is open, or a schedule that just passed would still read
+  // as ready while saving refuses it.
+  const [now, setNow] = React.useState(() => Date.now());
+  // A layout effect: the sheet's first frame already uses the current time.
+  React.useLayoutEffect(() => {
+    if (!open || status !== 'scheduled') return;
+    const scheduled = Date.parse(draft.scheduledAt ?? '');
+    let timer: number | undefined;
+    const refresh = () => {
+      const current = Date.now();
+      setNow(current);
+      // Check again the moment the schedule passes. Timers run on their own
+      // clock, so one can fire before the wall clock gets there (a clock
+      // set back): then wait the rest.
+      window.clearTimeout(timer);
+      const delay = scheduled - current + 1;
+      timer = delay > 0 && delay < 2 ** 31 ? window.setTimeout(refresh, delay) : undefined;
+    };
+    refresh();
+    // Also every 15 seconds, and when the tab shows again (timers sleep
+    // while it is hidden), for a clock set forward or a sleeping device.
+    const interval = window.setInterval(refresh, 15_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [draft.scheduledAt, open, status]);
+  const effectiveDraft = React.useMemo(() => (
+    draft.summary.trim() ? draft : { ...draft, summary: suggestedSummary }
+  ), [draft, suggestedSummary]);
   const qualityAudit = React.useMemo(() => (
     open
-      ? auditPostQuality(draft, status, { slugTaken })
+      ? auditPostQuality(effectiveDraft, status, { slugTaken, savedScheduledAt, now })
       : { items: [], warningCount: 0, requiredCount: 0 }
-  ), [draft, open, slugTaken, status]);
+  ), [effectiveDraft, now, open, savedScheduledAt, slugTaken, status]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -139,7 +188,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
   const isScheduled = status === 'scheduled';
   const slug = slugify(draft.slug.trim() || draft.title.trim());
   const postUrl = resolvePostUrl(slug);
-  const summaryLength = Array.from(draft.summary.trim()).length;
+  const summaryLength = Array.from(effectiveDraft.summary.trim()).length;
   const summaryNeedsWork = !isPrivate && (
     summaryLength < SEO_DESCRIPTION_MIN_LENGTH
     || summaryLength > SEO_DESCRIPTION_MAX_LENGTH
@@ -149,7 +198,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
     : summaryLength > SEO_DESCRIPTION_MAX_LENGTH
       ? '글 목록 요약으로 쓰기에는 깁니다.'
       : '글 목록 요약으로 사용됩니다.';
-  const effectiveSeo = getEffectiveSeoMetadata(draft);
+  const effectiveSeo = getEffectiveSeoMetadata(effectiveDraft);
   const seoTitleLength = effectiveSeo.titleLength;
   const seoTitleNeedsWork = seoTitleLength > SEO_TITLE_MAX_LENGTH;
   const seoDescriptionLength = effectiveSeo.descriptionLength;
@@ -184,79 +233,18 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[color:var(--border)] px-4 py-3 sm:px-6 sm:py-4">
           <h2 id="publish-dialog-title" className="text-sm font-semibold text-[var(--text)]">발행 설정</h2>
-          <span className="text-xs text-[var(--text-muted)]">저장 전 메타데이터 확인</span>
+          <button type="button" className="min-h-9 rounded-md bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent-strong)]"
+            onClick={() => {
+              const heading = document.getElementById('publish-quality-title');
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView({ block: 'start' });
+            }}>발행 전 점검 · {qualityAudit.requiredCount ? '필수 ' + qualityAudit.requiredCount + '개' : qualityAudit.warningCount ? '권장 ' + qualityAudit.warningCount + '개' : '완료'} ↓</button>
         </div>
 
         <div ref={contentRef} data-testid="publish-dialog-content" className="min-h-0 overflow-y-auto overscroll-contain">
-          <section
-            aria-labelledby="publish-quality-title"
-            className="mx-4 mt-4 border border-[color:var(--border)] bg-[var(--surface-muted)] p-4 sm:mx-6 sm:mt-6"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 id="publish-quality-title" className="text-sm font-semibold text-[var(--text)]">
-                  발행 전 점검
-                </h3>
-                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  필수 항목은 저장할 때 적용되며 권장 항목은 발행을 막지 않습니다.
-                </p>
-              </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                  qualityAudit.requiredCount > 0
-                    ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
-                    : qualityAudit.warningCount > 0
-                      ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
-                      : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-800 dark:text-emerald-300'
-                }`}
-                aria-live="polite"
-              >
-                {qualityAudit.requiredCount > 0
-                  ? `${qualityAudit.requiredCount}개 필수 확인`
-                  : qualityAudit.warningCount > 0
-                    ? `${qualityAudit.warningCount}개 확인 권장`
-                    : '발행 준비 완료'}
-              </span>
-            </div>
-
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {qualityAudit.items.map(item => {
-                const warning = item.status === 'warning';
-                const required = item.status === 'required';
-                return (
-                  <li
-                    key={item.id}
-                    data-quality-id={item.id}
-                    className="flex min-w-0 items-start gap-2 border-t border-[color:var(--border)] pt-2"
-                  >
-                    <span
-                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                        required
-                          ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
-                          : warning
-                            ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
-                            : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {required || warning ? <AlertTriangle size={10} /> : <Check size={10} />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-semibold text-[var(--text)]">
-                        {required ? '필수 · ' : warning ? '권장 · ' : '완료 · '}{item.label}
-                      </span>
-                      <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--text-muted)]">
-                        {item.detail}
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
           <div className="grid gap-8 px-4 py-5 sm:px-6 sm:py-6 md:grid-cols-[minmax(0,1fr)_180px]">
             <div className="min-w-0 space-y-1">
+              <p className="mb-2 text-xs font-semibold text-[var(--accent-strong)]">기본 설정</p>
               <p className="truncate text-xl font-semibold text-[var(--text)]">
                 {draft.title.trim() || '제목 없음'}
               </p>
@@ -307,8 +295,10 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
               <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
                 <span className="font-semibold text-[var(--text-muted)]">발행일</span>
                 <input
-                  type="date"
-                  value={draft.publishedAt}
+                  type="date" aria-label="발행일"
+                  disabled={isScheduled}
+                  value={isScheduled && Number.isFinite(Date.parse(draft.scheduledAt))
+                    ? formatSiteDate(Date.parse(draft.scheduledAt)) : draft.publishedAt}
                   onChange={event => onUpdateDraft({ publishedAt: event.target.value })}
                   className="h-9 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--border)] focus:px-2"
                 />
@@ -318,11 +308,17 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                 <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
                   <span className="font-semibold text-[var(--text-muted)]">예약일</span>
                   <input
-                    type="datetime-local"
+                    aria-label="예약일" type="datetime-local"
                     value={draft.scheduledAt}
                     onChange={event => onUpdateDraft({ scheduledAt: event.target.value })}
                     className="h-9 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--border)] focus:px-2"
                   />
+                  <p className="col-span-2 mt-1 text-xs text-[var(--text-muted)]">
+                    입력 기준 {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                    {Number.isFinite(Date.parse(draft.scheduledAt)) && <> · 사이트 공개 {new Date(draft.scheduledAt).toLocaleString('ko-KR', {
+                      timeZone: getSiteTimeZone(), dateStyle: 'medium', timeStyle: 'short'
+                    })} ({getSiteTimeZone()})</>}
+                  </p>
                 </div>
               )}
 
@@ -346,6 +342,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                   value={draft.summary}
                   onChange={event => onUpdateDraft({ summary: event.target.value })}
                   rows={2}
+                  aria-label="글 목록 요약"
                   placeholder="목록과 검색 결과에서 글의 핵심을 설명하는 구체적인 1~2문장"
                   aria-describedby="publish-summary-guidance"
                   className="w-full resize-none border border-transparent bg-transparent px-0 py-2 text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[color:var(--border)] focus:px-2"
@@ -354,12 +351,14 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                   id="publish-summary-guidance"
                   className={`col-start-2 flex justify-between gap-3 pb-1 text-[11px] ${summaryNeedsWork ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}
                 >
-                  <span>{summaryNeedsWork
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{!draft.summary.trim() && suggestedSummary ? (
+                    <><strong className="text-[var(--accent-strong)]">자동 요약</strong> {suggestedSummary}</>
+                  ) : summaryNeedsWork
                     ? summaryGuidance
                     : draft.seoDescription.trim()
                       ? '글 목록 요약으로 사용됩니다.'
                       : '글 목록과 검색 설명 기본값으로 사용됩니다.'}</span>
-                  <span>{summaryLength}자</span>
+                  <span className="shrink-0">{summaryLength}자</span>
                 </p>
               </div>
 
@@ -385,6 +384,22 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                     placeholder="#태그입력"
                     className="min-w-[120px] flex-1 bg-transparent text-xs text-[var(--text-muted)] outline-none"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
+                <label htmlFor="publish-series" className="font-semibold text-[var(--text-muted)]">시리즈</label>
+                <div className="min-w-0">
+                  <input id="publish-series" list="known-series" placeholder="선택하거나 새 이름 입력"
+                    className={seoFieldClass} value={draft.series}
+                    onChange={e => onUpdateDraft({ series: e.target.value, seriesOrder: '' })} />
+                  <datalist id="known-series">{seriesNames.map(name => <option key={name} value={name} />)}</datalist>
+                  {draft.series.trim() && <label className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    시리즈 순서
+                    <input type="number" min="1" step="1" placeholder="발행일순" className="w-24 rounded border border-[color:var(--border)] bg-transparent p-2"
+                      aria-label="시리즈 순서" value={draft.seriesOrder} onChange={e => onUpdateDraft({ seriesOrder: e.target.value })} />
+                    <span className="text-[var(--text-muted)]">번호가 있는 글부터 표시합니다.</span>
+                  </label>}
                 </div>
               </div>
 
@@ -506,6 +521,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
             <div>
               <button
                 type="button"
+                disabled={saving || uploading}
                 onClick={() => coverInputRef.current?.click()}
                 className="flex aspect-square w-full flex-col items-center justify-center gap-3 border border-[color:var(--border)] bg-[var(--surface-muted)] text-sm text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)]"
               >
@@ -534,6 +550,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
                 <button
                   type="button"
+                  disabled={uploading || saving}
                   onClick={() => setCoverUrlOpen(current => !current)}
                   aria-expanded={coverUrlOpen}
                   aria-controls="publish-cover-url"
@@ -544,6 +561,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                 {draft.cover && (
                   <button
                     type="button"
+                    disabled={uploading || saving}
                     onClick={() => {
                       onUpdateDraft({ cover: '' });
                       setCoverUrlOpen(false);
@@ -556,6 +574,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
               </div>
               {coverUrlOpen && (
                 <input
+                  disabled={uploading || saving}
                   id="publish-cover-url"
                   ref={coverUrlInputRef}
                   value={draft.cover}
@@ -567,9 +586,82 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
               )}
             </div>
           </div>
+          <section
+            aria-labelledby="publish-quality-title"
+            className="mx-4 mb-5 border border-[color:var(--border)] bg-[var(--surface-muted)] p-4 sm:mx-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 id="publish-quality-title" tabIndex={-1} className="text-sm font-semibold text-[var(--text)]">
+                  발행 전 점검
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  필수 항목은 저장할 때 적용되며 권장 항목은 발행을 막지 않습니다.
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  qualityAudit.requiredCount > 0
+                    ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
+                    : qualityAudit.warningCount > 0
+                      ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
+                      : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-800 dark:text-emerald-300'
+                }`}
+                aria-live="polite"
+              >
+                {qualityAudit.requiredCount > 0
+                  ? `${qualityAudit.requiredCount}개 필수 확인`
+                  : qualityAudit.warningCount > 0
+                    ? `${qualityAudit.warningCount}개 확인 권장`
+                    : '발행 준비 완료'}
+              </span>
+            </div>
+
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {qualityAudit.items.map(item => {
+                const warning = item.status === 'warning';
+                const required = item.status === 'required';
+                return (
+                  <li
+                    key={item.id}
+                    data-quality-id={item.id}
+                    className="flex min-w-0 items-start gap-2 border-t border-[color:var(--border)] pt-2"
+                  >
+                    <span
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                        required
+                          ? 'bg-red-100 dark:bg-red-400/10 text-red-700 dark:text-red-300'
+                          : warning
+                            ? 'bg-amber-100 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300'
+                            : 'bg-emerald-100 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {required || warning ? <AlertTriangle size={10} /> : <Check size={10} />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-[var(--text)]">
+                        {required ? '필수 · ' : warning ? '권장 · ' : '완료 · '}{item.label}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--text-muted)]">
+                        {item.detail}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
 
         <div className="shrink-0 border-t border-[color:var(--border)] bg-[var(--surface)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          {editingLive && (
+            <p className="mb-2 text-center text-xs text-[var(--text-muted)]">
+              {isPrivate ? '현재 글을 비공개로 전환합니다.' : isScheduled
+                ? '예약 설정과 본문을 함께 변경합니다. 미래 시각으로 설정하면 예약일까지 공개되지 않습니다.'
+                : '공개 발행을 누르면 현재 편집 내용이 독자에게 바로 보입니다.'}
+            </p>
+          )}
           {error && (
             <p
               ref={errorRef}
@@ -584,18 +676,25 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
             <button
               type="button"
               onClick={onClose}
-              disabled={saving}
+              disabled={saving || uploading}
               className="min-h-11 min-w-0 flex-1 rounded-full border border-[color:var(--border)] px-3 text-sm text-[var(--text)] transition hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-w-20 sm:flex-none sm:px-6"
             >
               취소
             </button>
+            {draft.status === status && (
+              <button type="button" disabled={saving || uploading} onClick={onKeepDraft}
+                title="서버에 저장하지 않고 편집기에만 적용합니다."
+                className="min-h-11 shrink-0 px-1 text-xs font-semibold text-[var(--accent-strong)] hover:underline disabled:opacity-50 sm:px-3">
+                편집기에 적용
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void onConfirm()}
-              disabled={saving}
-              className="min-h-11 min-w-0 flex-1 rounded-full bg-[var(--text)] px-3 text-sm font-semibold text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50 sm:min-w-36 sm:flex-none sm:px-7"
+              disabled={saving || uploading}
+              className="min-h-11 min-w-0 flex-1 rounded-full bg-[var(--accent)] dark:bg-[var(--text)] px-3 text-sm font-semibold text-[var(--on-accent)] dark:text-[var(--bg)] transition hover:opacity-90 disabled:opacity-50 sm:min-w-36 sm:flex-none sm:px-7"
             >
-              {confirmLabel}
+              {uploading ? '이미지 업로드 중…' : confirmLabel}
             </button>
           </div>
         </div>

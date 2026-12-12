@@ -14,6 +14,8 @@ export default function PostSeriesNavigation({ post, posts }: Props) {
     const members = Array.from(new Map([...posts, post]
         .filter(item => isPostVisible(item) && item.series?.trim() === series)
         .map(item => [item.id, item])).values()).sort((left, right) => {
+            const order = (left.seriesOrder ?? Infinity) - (right.seriesOrder ?? Infinity);
+            if (order) return order;
             const leftTime = Date.parse(left.publishedAt);
             const rightTime = Date.parse(right.publishedAt);
             const dateDifference = (Number.isFinite(leftTime) ? leftTime : Infinity)
@@ -35,7 +37,7 @@ export default function PostSeriesNavigation({ post, posts }: Props) {
     return <nav aria-label="시리즈 탐색" className="my-8 min-w-0 space-y-4 border-y border-[color:var(--border)] py-6 text-[var(--text)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
             <h2 className="min-w-0 break-words text-lg font-semibold">{series}</h2>
-            <span className="text-xs text-[var(--text-muted)]">발행일 순 · {currentIndex + 1}/{members.length}편</span>
+            <span className="text-xs text-[var(--text-muted)]">{members.some(item => item.seriesOrder) ? '지정 순서' : '발행일 순'} · {currentIndex + 1}/{members.length}편</span>
         </div>
         <Link to={seriesUrl} className="inline-block min-h-11 max-w-full break-words py-2 text-sm text-[var(--accent-strong)] underline underline-offset-4">시리즈 전체 글 보기</Link>
         <ol aria-label="시리즈 목차" className="list-inside list-decimal space-y-2 text-sm">

@@ -92,7 +92,7 @@ test('theme switching still works when browser storage is unavailable', async ({
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('radiogroup', { name: themeControl }).getByRole('radio', { name: '라이트' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 243, 237)');
   expect(errors).toEqual([]);
 });
 
@@ -133,7 +133,7 @@ for (const preference of ['system', 'light'] as const) {
       const shell = page.locator('[data-prerendered="home"]');
       await expect(shell).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme', preference === 'system' ? 'dark' : 'light');
-      await expect(shell).toHaveCSS('background-color', preference === 'system' ? 'rgb(16, 21, 30)' : 'rgb(255, 255, 255)');
+      await expect(shell).toHaveCSS('background-color', preference === 'system' ? 'rgb(16, 21, 30)' : 'rgb(245, 243, 237)');
     } finally {
       releaseBundle();
       await navigation;
@@ -193,7 +193,7 @@ test('dark editor, dialogs, and public diagrams stay readable without changing s
     await expect(page.locator('.ProseMirror span').filter({ hasText: /^글자색 문구$/ })).toHaveCSS('color', 'rgb(29, 25, 22)');
     await expect(diagram).not.toHaveAttribute('id', initialDiagram!);
     await page.getByRole('radiogroup', { name: themeControl }).getByRole('radio', { name: '다크' }).check();
-    await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Mermaid 소스 편집' }).click();
     const sourceDialog = page.getByRole('dialog');

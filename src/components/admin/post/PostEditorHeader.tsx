@@ -44,7 +44,7 @@ export default function PostEditorHeader({
   }, [resizeTitle]);
 
   return (
-    <div className="border-b border-[color:var(--border)] py-3">
+    <div className="pt-4 pb-1">
       <textarea
         ref={titleRef}
         value={title}
@@ -55,7 +55,7 @@ export default function PostEditorHeader({
         }}
         placeholder="제목을 입력하세요"
         aria-label="글 제목"
-        className="block min-h-[2.25rem] max-h-36 w-full resize-none overflow-x-hidden break-words bg-transparent text-[1.7rem] font-normal leading-tight text-[var(--text)] outline-none placeholder:text-[#8b949e] sm:min-h-[2.5rem] sm:max-h-40 sm:text-[2rem]"
+        className="block min-h-[2.25rem] max-h-36 w-full resize-none overflow-x-hidden break-words bg-transparent text-[1.45rem] font-semibold leading-tight text-[var(--text)] outline-none placeholder:text-[var(--editor-placeholder)] dark:placeholder:text-[#8b949e] sm:min-h-[2.5rem] sm:max-h-40 sm:text-[2rem]"
       />
     </div>
   );

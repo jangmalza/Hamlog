@@ -53,11 +53,14 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), externalDevSafetyPlugin(env)],
+    // Avoid a first-use dev reload while the author is writing.
+    optimizeDeps: { include: ['@tiptap/pm/model', 'turndown', 'turndown-plugin-gfm'] },
     server: {
       host: devHost,
       proxy: {
         '/admin/api': apiProxyTarget,
         '/api': apiProxyTarget,
+        '/rss.xml': apiProxyTarget,
         '/uploads': apiProxyTarget
       }
     },

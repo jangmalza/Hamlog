@@ -1,8 +1,19 @@
 import {
+    listUploadFiles,
     deleteUnusedUploads,
     processImageUpload,
     scanUnusedUploads
 } from '../services/uploadService.js';
+
+export const getImageLibrary = async (_req, res) => {
+    try {
+        const files = (await listUploadFiles()).filter(file => /\.(?:webp|png|jpe?g|gif|avif)$/i.test(file.filename));
+        res.set('Cache-Control', 'no-store').json({ files });
+    } catch (error) {
+        console.error('Failed to read uploads', error);
+        res.status(500).json({ message: '이미지 목록을 불러오지 못했습니다.' });
+    }
+};
 
 export const uploadImage = async (req, res) => {
     try {

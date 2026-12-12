@@ -4,8 +4,8 @@
   "description": "Hamlog로 운영하는 블로그입니다.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f7f4ef",
-  "theme_color": "#2563eb",
+  "background_color": "#f5f3ed",
+  "theme_color": "#3d755d",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -4,7 +4,10 @@ import type { CategoryTreeResult } from '../utils/categoryTree';
 import { collectCategoryNames } from '../utils/categoryTree';
 import { normalizeCategoryKey } from '../utils/category';
 
+import { adminStatus, sortPosts, searchableText, needsReview, type ReviewFilter, type PostSort } from '../utils/adminPosts';
+
 interface UsePostFilterProps {
+    now: number;
     posts: Post[];
     categoryTree: CategoryTreeResult;
 }
@@ -35,12 +38,15 @@ const readSavedFilters = () => {
     }
 };
 
-export function usePostFilter({ posts, categoryTree }: UsePostFilterProps) {
+export function usePostFilter({ posts, categoryTree, now }: UsePostFilterProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [savedFilters] = useState(readSavedFilters);
     const [filterStatus, setFilterStatus] = useState(savedFilters.status);
     const [filterCategory, setFilterCategory] = useState(savedFilters.category);
     const [filterCategoryIncludeDescendants, setFilterCategoryIncludeDescendants] = useState(savedFilters.includeDescendants);
+    const [sort, setSort] = useState<PostSort>('published');
+    const [review, setReview] = useState<ReviewFilter | ''>('');
+    const [series, setSeries] = useState('');
     const [page, setPage] = useState(1);
 
     useEffect(() => {
@@ -77,13 +83,10 @@ export function usePostFilter({ posts, categoryTree }: UsePostFilterProps) {
     }, [categoryTree, filterCategory, filterCategoryIncludeDescendants]);
 
     const filteredPosts = useMemo(() => {
-        let result = [...posts].sort((a, b) =>
-            new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
-        );
-
-        if (filterStatus !== 'all') {
-            result = result.filter(post => post.status === filterStatus);
-        }
+        let result = posts;
+        if (filterStatus !== 'all') result = result.filter(post => adminStatus(post, now) === filterStatus);
+        if (review) result = result.filter(post => needsReview(post, review));
+        if (series) result = result.filter(post => post.series === series);
 
         if (filterCategory !== 'all') {
             result = result.filter(post =>
@@ -91,20 +94,15 @@ export function usePostFilter({ posts, categoryTree }: UsePostFilterProps) {
             );
         }
 
-        if (searchQuery.trim()) {
-            const q = searchQuery.toLowerCase();
-            result = result.filter(post =>
-                post.title.toLowerCase().includes(q) ||
-                post.slug.toLowerCase().includes(q)
-            );
-        }
+        const query = searchQuery.trim().toLowerCase().replace(/\s+/g, ' ');
+        if (query) result = result.filter(post => searchableText(post).includes(query));
 
-        return result;
-    }, [posts, filterStatus, filterCategory, matchingCategoryKeys, searchQuery]);
+        return sortPosts(result, sort, now);
+    }, [posts, filterStatus, filterCategory, matchingCategoryKeys, searchQuery, sort, now, review, series]);
 
     useEffect(() => {
         setPage(1);
-    }, [filterCategory, filterCategoryIncludeDescendants, filterStatus, searchQuery]);
+    }, [filterCategory, filterCategoryIncludeDescendants, filterStatus, searchQuery, sort, review, series]);
 
     useEffect(() => {
         const totalPages = Math.max(1, Math.ceil(filteredPosts.length / POSTS_PER_PAGE));
@@ -124,6 +122,7 @@ export function usePostFilter({ posts, categoryTree }: UsePostFilterProps) {
         setFilterCategoryIncludeDescendants,
         page,
         setPage,
-        filteredPosts
+        filteredPosts,
+        sort, setSort, review, setReview, series, setSeries
     };
 }

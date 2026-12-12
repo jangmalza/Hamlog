@@ -206,33 +206,73 @@ export const promptForText = ({
     input.focus();
     input.setSelectionRange?.(defaultValue.length, defaultValue.length);
 
+    let settled = false;
+    let stopWaitingForCommit: (() => void) | null = null;
+
     const cleanup = () => {
-      document.removeEventListener('keydown', onKeyDown);
+      settled = true;
+      stopWaitingForCommit?.();
+      document.removeEventListener('keydown', onKeyDown, true);
       overlay.remove();
       previouslyFocused?.focus();
     };
 
     const cancel = () => {
+      if (settled) return;
       cleanup();
       resolve(null);
     };
 
     const confirm = () => {
+      if (settled) return;
       const value = input.value;
       cleanup();
       resolve(value);
     };
 
+    // Chromium on macOS sends Ctrl/Cmd+Enter on a composing syllable as one
+    // keydown and only then commits the syllable to the focused field.
+    // Confirming in that keydown would hand focus back to the editor first,
+    // and the commit would type the syllable there as well. So the dialog
+    // confirms when the composition ends in its own field; if it does not end
+    // soon, the key did nothing and the dialog stays open.
+    const confirmAfterComposition = () => {
+      if (stopWaitingForCommit) return;
+      const onCompositionEnd = () => {
+        stopWaitingForCommit?.();
+        window.setTimeout(confirm, 0);
+      };
+      const timer = window.setTimeout(() => stopWaitingForCommit?.(), 1000);
+      input.addEventListener('compositionend', onCompositionEnd);
+      stopWaitingForCommit = () => {
+        window.clearTimeout(timer);
+        input.removeEventListener('compositionend', onCompositionEnd);
+        stopWaitingForCommit = null;
+      };
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
+      // A plain Enter or Escape while an IME composes belongs to the IME.
+      // Chromium on macOS sends a composing Enter for the last Hangul syllable
+      // and then Enter again: confirming on the first would move focus to the
+      // editor, where the second one lands. Ctrl/Cmd+Enter is not an IME key:
+      // it comes once, so it confirms, after the composition ends.
+      const composing = event.isComposing || event.keyCode === 229;
+      const withModifier = event.ctrlKey || event.metaKey;
+
       if (event.key === 'Escape') {
+        if (composing) return;
         event.preventDefault();
         cancel();
         return;
       }
 
-      if (event.key === 'Enter' && (!multiline || event.ctrlKey || event.metaKey)) {
+      if (event.key === 'Enter' && (!multiline || withModifier)) {
+        if (composing && !withModifier) return;
         event.preventDefault();
-        confirm();
+        // Safari reports keyCode 229 after it has committed: confirm then.
+        if (event.isComposing) confirmAfterComposition();
+        else confirm();
         return;
       }
 
@@ -256,6 +296,9 @@ export const promptForText = ({
     });
     cancelButton.addEventListener('click', cancel);
     confirmButton.addEventListener('click', confirm);
-    document.addEventListener('keydown', onKeyDown);
+    // Capture phase: a slash menu item chosen with Enter opens this dialog
+    // while that same Enter is still on its way up to the document. A bubbling
+    // listener added now would receive it and confirm the empty input at once.
+    document.addEventListener('keydown', onKeyDown, true);
   });
 };

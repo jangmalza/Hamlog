@@ -2,6 +2,7 @@ import { EditorContent } from '@tiptap/react';
 import type { Editor } from '@tiptap/react';
 import type { ReactNode } from 'react';
 import type { PostDraft } from '../../../types/admin';
+import DevicePreview from './DevicePreview';
 import PostArticleHeader from '../../PostArticleHeader';
 import PostContent from '../../PostContent';
 import { EditorActionContext } from '../../../contexts/EditorActionContext';
@@ -55,23 +56,25 @@ export default function PostEditorCanvas({
       />
 
       {previewMode && (
-        <article data-testid="post-editor-preview" className="public-site mx-auto min-h-[560px] w-full max-w-[920px] space-y-8 bg-[var(--surface)] px-0 py-6 sm:px-3 lg:px-6">
-          <PostArticleHeader
-            post={{
-              title: draft.title.trim() || '제목 없음',
-              summary: draft.summary.trim() || '요약이 없습니다.',
-              tags: draft.tags
-            }}
-            readOnly
-          />
-          {draft.contentHtml.trim() ? (
-            <PostContent contentHtml={draft.contentHtml} />
-          ) : (
-            <p className="text-sm text-[var(--text-muted)]">
-              미리볼 내용이 없습니다. 본문을 입력해 주세요.
-            </p>
-          )}
-        </article>
+        <DevicePreview>
+          <article data-testid="post-editor-preview" className="public-site mx-auto min-h-[560px] w-full max-w-[880px] space-y-8 bg-[var(--bg)] px-4 py-6 lg:px-6">
+            <PostArticleHeader
+              post={{
+                title: draft.title.trim() || '제목 없음',
+                summary: draft.summary.trim(),
+                tags: draft.tags
+              }}
+              readOnly
+            />
+            {draft.contentHtml.trim() ? (
+              <PostContent contentHtml={draft.contentHtml} />
+            ) : (
+              <p className="text-sm text-[var(--text-muted)]">
+                미리볼 내용이 없습니다. 본문을 입력해 주세요.
+              </p>
+            )}
+          </article>
+        </DevicePreview>
       )}
 
       <div

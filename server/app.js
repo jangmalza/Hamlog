@@ -42,6 +42,7 @@ import {
     resolveHomeKeywords
 } from './utils/siteIdentity.js';
 import { injectSearchVerificationMeta } from './utils/searchVerification.js';
+import { SITE_TIME_ZONE } from './config/timeZone.js';
 import {
     buildHomePrerenderContent,
     buildNotFoundPrerenderContent,
@@ -195,6 +196,8 @@ const injectHomeSeoMeta = (html, profile, posts = [], categories = []) => {
         profile: toPublicProfile(profile),
         posts,
         categories,
+        // Post dates are days on this calendar.
+        timeZone: SITE_TIME_ZONE,
         // Lets the client use the same canonical base, including a SITE_URL-only setup.
         ...(hasConfiguredSiteUrl(profile) ? { siteUrl: baseUrl } : {})
     });

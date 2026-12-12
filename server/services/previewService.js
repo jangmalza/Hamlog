@@ -4,6 +4,19 @@ import { createSafeLookup } from '../utils/urlSafety.js';
 
 const safeLookup = createSafeLookup();
 
+// og:image may be relative to the previewed page ("/cover.png"). Kept as is,
+// it would point at this site when the card renders. Only http(s) images.
+const resolveImageUrl = (value, pageUrl) => {
+    const text = String(value ?? '').trim();
+    if (!text) return '';
+    try {
+        const resolved = new URL(text, pageUrl);
+        return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.href : '';
+    } catch {
+        return '';
+    }
+};
+
 export const fetchOpenGraphData = async (url) => {
     try {
         const { data } = await axios.get(url, {
@@ -31,7 +44,8 @@ export const fetchOpenGraphData = async (url) => {
 
         const ogImage = $('meta[property="og:image"]').attr('content');
         const twitterImage = $('meta[name="twitter:image"]').attr('content');
-        const image = ogImage || twitterImage || '';
+        // An unusable og:image (data:, javascript:, blank) falls back to twitter:image.
+        const image = resolveImageUrl(ogImage, url) || resolveImageUrl(twitterImage, url);
 
         const domain = new URL(url).hostname;
 

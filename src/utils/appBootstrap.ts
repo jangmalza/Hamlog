@@ -1,5 +1,6 @@
 import type { Post, SiteMeta } from '../types/blog';
 import type { Category } from '../types/category';
+import { configureSiteTimeZone } from './siteTime';
 
 interface BootstrapBase {
   profile: SiteMeta;
@@ -7,6 +8,8 @@ interface BootstrapBase {
   categories: Category[];
   // Present when the site URL is configured (profile or SITE_URL).
   siteUrl?: string;
+  // The site's calendar for post dates (the server's ANALYTICS_TIME_ZONE).
+  timeZone?: string;
 }
 
 export type AppBootstrapData =
@@ -40,3 +43,4 @@ const readBootstrapData = (): AppBootstrapData | null => {
 };
 
 export const appBootstrapData = readBootstrapData();
+configureSiteTimeZone(appBootstrapData?.timeZone);

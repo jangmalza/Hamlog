@@ -9,6 +9,7 @@ import ProfileSection from '../components/admin/sections/ProfileSection';
 import CommentModerationSection from '../components/admin/sections/CommentModerationSection';
 import { useAdminDataBootstrap } from '../hooks/useAdminDataBootstrap';
 import { useCategoryManagement } from '../hooks/useCategoryManagement';
+import { useScheduleClock } from '../hooks/useScheduleClock';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import { usePostFilter } from '../hooks/usePostFilter';
 import { useProfile } from '../hooks/useProfile';
@@ -38,7 +39,6 @@ const editorLoadFallback = (error: Error) => (
 const AdminPage: React.FC = () => {
   const posts = usePostStore(state => state.posts);
   const loading = usePostStore(state => state.loading);
-  const postError = usePostStore(state => state.error);
   const postFetchError = usePostStore(state => state.fetchError);
   const loadedMode = usePostStore(state => state.loadedMode);
   const fullPostIds = usePostStore(state => state.fullPostIds);
@@ -109,7 +109,8 @@ const AdminPage: React.FC = () => {
     updateProfileSocial
   } = useProfile();
 
-  const dashboardStats = useDashboardStats(posts, categoryTree);
+  const now = useScheduleClock(posts);
+  const dashboardStats = useDashboardStats(posts, categoryTree, now);
   const visitorAnalytics = useAnalyticsSummary(activeSection === 'dashboard');
   const {
     searchQuery,
@@ -122,8 +123,8 @@ const AdminPage: React.FC = () => {
     setFilterCategoryIncludeDescendants,
     page,
     setPage,
-    filteredPosts
-  } = usePostFilter({ posts, categoryTree });
+    filteredPosts, sort, setSort, review, setReview, series, setSeries
+  } = usePostFilter({ posts, categoryTree, now });
 
   useAdminDataBootstrap({
     activeSection,
@@ -254,12 +255,26 @@ const AdminPage: React.FC = () => {
           {activeSection === 'dashboard' && (
             <DashboardSection
               stats={dashboardStats}
-              totalPosts={posts.length}
+              posts={posts}
+              now={now}
               onSelectPost={handleDashboardSelect}
-              analyticsSummary={visitorAnalytics.summary}
-              analyticsLoading={visitorAnalytics.loading}
-              analyticsError={visitorAnalytics.error}
-              onRefreshAnalytics={() => void visitorAnalytics.refresh()}
+              analytics={visitorAnalytics}
+              onNew={handleNew}
+              onComments={() => handleSectionChange('comments')}
+              onList={filter => {
+                setFilterStatus(filter.status ?? 'all');
+                setFilterCategory(filter.category ?? 'all');
+                setFilterCategoryIncludeDescendants(!filter.category);
+                setSort(filter.sort ?? 'published');
+                setReview(filter.review ?? '');
+                setSearchQuery('');
+                setSeries('');
+                setPage(1);
+                setWritingFocus(false);
+                setDesktopPostListOpen(true);
+                setPostListVisibility(true);
+                updateAdminLocation({ section: 'posts' });
+              }}
             />
           )}
 
@@ -315,6 +330,8 @@ const AdminPage: React.FC = () => {
                 </div>
                 <AdminSidebar
                   show
+                  options={{ now, editorDirty, sort, setSort, review, setReview, series, setSeries,
+                    seriesNames: Array.from(new Set(posts.flatMap(post => post.series ? [post.series] : []))).sort() }}
                   searchQuery={searchQuery}
                   onSearchChange={setSearchQuery}
                   filterStatus={filterStatus}
@@ -332,7 +349,7 @@ const AdminPage: React.FC = () => {
                   filteredPosts={filteredPosts}
                   activeId={activeId}
                   loading={loading}
-                  error={postError}
+                  error={postFetchError}
                   onReload={() => void fetchPosts()}
                   totalCount={posts.length}
                   statusCount={dashboardStats.statusCount}
@@ -397,6 +414,7 @@ const AdminPage: React.FC = () => {
                         </div>
                       )}>
                         <PostEditor
+                          now={now}
                           post={activePost}
                           requestedPostId={activeId}
                           onSaveSuccess={handleSaveSuccess}
@@ -427,6 +445,12 @@ const AdminPage: React.FC = () => {
         </section>
       </main>
       {trashOpen && <PostTrashDialog onClose={() => setTrashOpen(false)}
+        onEdit={post => {
+          if (!confirmEditorNavigation()) return;
+          setTrashOpen(false);
+          setPostListVisibility(false);
+          updateAdminLocation({ section: 'posts', post: post.id });
+        }}
         onRestored={post => usePostStore.getState().applyConfirmedPost(post)}
         onDeleted={id => usePostStore.getState().removeConfirmedPost(id)} />}
     </div>

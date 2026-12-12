@@ -33,7 +33,7 @@ test('undo and redo cannot cross from one post into another or into a new draft'
   const editor = page.locator('.ProseMirror');
   await expect(editor).toHaveText(`${first.title} 본문`);
   await editor.fill('A에서 작성한 수정');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '글 목록', exact: true }).click();
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#admin-post-list-panel').getByText(second.title, { exact: true }).click();
@@ -43,7 +43,7 @@ test('undo and redo cannot cross from one post into another or into a new draft'
   await expect(editor).toHaveText(`${second.title} 본문`);
   await editor.press('Control+Shift+z');
   await expect(editor).toHaveText(`${second.title} 본문`);
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toHaveCount(0);
 
   await editor.fill('B에서 작성한 수정');
   await editor.press('Control+z');
@@ -78,7 +78,7 @@ test('the first draft save preserves both undo and redo after receiving the post
   const editor = page.locator('.ProseMirror');
   await editor.fill('첫 편집');
   // Wait for the first edit's autosave so the second edit is a separate undo step.
-  await expect(page.getByText('브라우저에 보관됨', { exact: true })).toBeVisible();
+  await expect(page.getByText('이 기기에 임시 저장됨', { exact: false })).toBeVisible();
   await editor.press('End');
   await page.keyboard.insertText(' 두 번째 편집');
   await expect(editor).toHaveText('첫 편집 두 번째 편집');
@@ -146,7 +146,7 @@ test('a new-post save preserves later typing, migrates recovery and rejects repe
   await expect(page).toHaveURL(/post=save-safety-created/);
   await expect(title).toHaveValue('저장 중 새 제목');
   await expect(editor).toHaveText('저장 중 새 본문');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
     const raw = localStorage.getItem('hamlog_draft_save-safety-created');
     return raw ? JSON.parse(raw).draft.title : null;
@@ -156,7 +156,7 @@ test('a new-post save preserves later typing, migrates recovery and rejects repe
   expect(JSON.stringify(saved.contentJson)).toContain('저장 전 본문');
   await editor.press('Control+s');
   await expect.poll(() => updates).toBe(1);
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeHidden();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeHidden();
   expect(saved.title).toBe('저장 중 새 제목');
   expect(JSON.stringify(saved.contentJson)).toContain('저장 중 새 본문');
   expect(creates).toBe(1);
@@ -223,7 +223,7 @@ test('failed saves keep current input and its browser recovery copy', async ({ p
   await title.press('Control+s');
   await expect(page.getByRole('button', { name: '초안 저장', exact: true })).toBeEnabled();
   await expect(title).toHaveValue('실패 후에도 남아야 하는 제목');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(id => {
     const raw = localStorage.getItem(`hamlog_draft_${id}`);
     return raw ? JSON.parse(raw).draft.title : null;
@@ -292,7 +292,7 @@ test('returning to a saved existing post still offers its newer local recovery c
   await expect(title).toHaveValue(first.title);
   await title.fill('서버에 저장된 제목');
   await title.press('Control+s');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeHidden();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeHidden();
   await expect.poll(() => first.title).toBe('서버에 저장된 제목');
   await title.fill('돌아와서 복구할 최신 제목');
   const storedTitle = () => page.evaluate(id => {
@@ -315,7 +315,7 @@ test('returning to a saved existing post still offers its newer local recovery c
   await expect.poll(storedTitle).toBe('돌아와서 복구할 최신 제목');
   await restore.click();
   await expect(title).toHaveValue('돌아와서 복구할 최신 제목');
-  await expect(page.getByText('저장되지 않은 변경', { exact: true })).toBeVisible();
+  await expect(page.getByText('서버 저장 필요', { exact: true })).toBeVisible();
 });
 
 for (const newerInput of [false, true]) {

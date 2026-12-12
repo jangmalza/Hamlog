@@ -18,6 +18,7 @@ export const getPosts = async (req, res) => {
     try {
         const summaryOnly = req.query.summary === 'true';
         const result = await getAllPostsService(Boolean(req.user) && !summaryOnly, summaryOnly);
+        if (req.user && !summaryOnly) res.set('Cache-Control', 'no-store');
         res.json({ posts: result.data, total: result.data.length });
     } catch (error) {
         console.error('Failed to fetch posts', error);
@@ -144,7 +145,8 @@ export const getPostRevision = async (req, res) => {
 export const deletePost = async (req, res) => {
     try {
         const { id } = req.params;
-        const result = await deletePostService(id);
+        const result = await deletePostService(id, req.get('If-Match'));
+        if (result.code === 'edit_conflict') return res.status(412).json({ message: result.error });
 
         if (!result.success) {
             return res.status(404).json({ message: result.error });

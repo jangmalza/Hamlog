@@ -85,7 +85,7 @@ const HomePage = () => {
 
     return (
         <ErrorBoundary>
-            <div className="public-site min-h-screen text-[var(--text)]">
+            <div className="public-site flex min-h-screen flex-col text-[var(--text)]">
                 <SkipToContent />
                 <HomeHeader
                     profile={profile}
@@ -93,7 +93,7 @@ const HomePage = () => {
                     categoryCount={categoryTree.allNames.length}
                 />
 
-                <main id="main-content" tabIndex={-1} className="outline-none">
+                <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
                     {!hasLoaded && !error && posts.length === 0 && (
                         <section className="mx-auto max-w-6xl px-4 py-12">
                             <LoadingSpinner message="글 불러오는 중..." />

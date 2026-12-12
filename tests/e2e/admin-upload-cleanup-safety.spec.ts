@@ -15,7 +15,7 @@ async function setCoverByAddress(page: Page, address: string) {
   const field = sheet.getByLabel('대표 이미지 주소', { exact: true });
   if (!await field.isVisible()) await sheet.getByRole('button', { name: '주소로 넣기', exact: true }).click();
   await field.fill(address);
-  await page.keyboard.press('Escape');
+  await sheet.getByRole('button', { name: '편집기에 적용', exact: true }).click();
   await expect(sheet).toBeHidden();
 }
 

@@ -5,6 +5,7 @@ import type { PostDraft } from '../types/admin';
 import { DEFAULT_CATEGORY, normalizeDraftCategory } from '../utils/category';
 import { normalizePostStatus } from '../utils/postStatus';
 import { formatDateTimeLocal } from '../utils/adminDate';
+import { formatSiteDate } from '../utils/siteTime';
 import { slugify } from '../utils/slugify';
 import { sectionsToHtml } from '../utils/postContent';
 
@@ -22,9 +23,10 @@ export const toDraft = (post?: Post): PostDraft => {
             category: DEFAULT_CATEGORY,
             contentJson: undefined,
             contentHtml: '',
-            publishedAt: new Date().toISOString().slice(0, 10),
+            publishedAt: formatSiteDate(),
             tags: [],
             series: '',
+            seriesOrder: '',
             featured: false,
             cover: '',
             status: 'draft',
@@ -37,6 +39,10 @@ export const toDraft = (post?: Post): PostDraft => {
         };
     }
 
+    if (post.editDraft) {
+        return toDraft({ ...post.editDraft, status: post.status, scheduledAt: post.scheduledAt });
+    }
+
     const contentHtml = post.contentHtml?.trim()
         ? post.contentHtml
         : post.sections?.length
@@ -46,13 +52,14 @@ export const toDraft = (post?: Post): PostDraft => {
     return {
         title: post.title,
         slug: post.slug,
-        summary: post.summary,
+        summary: post.autoSummary || post.summary === '요약이 없습니다.' ? '' : post.summary,
         category: normalizeDraftCategory(post.category ?? '', DEFAULT_CATEGORY),
         contentJson: post.contentJson ? cloneContentJson(post.contentJson) : undefined,
         contentHtml,
         publishedAt: post.publishedAt.slice(0, 10),
         tags: post.tags ?? [],
         series: post.series ?? '',
+        seriesOrder: String(post.seriesOrder ?? ''),
         featured: Boolean(post.featured),
         cover: post.cover ?? '',
         status: normalizePostStatus(post.status),

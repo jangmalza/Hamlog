@@ -118,10 +118,10 @@ test('editor preview shows the current title, summary and tags without tag editi
   const postMenu = page.getByRole('button', { name: '글 메뉴 열기', exact: true });
   await expect(title).toHaveValue(post.title);
   await title.fill(nextTitle);
-  // The summary is written in the publish sheet; closing it keeps the text.
+  // Apply the summary locally for preview without saving to the server.
   await page.getByTestId('post-publish-button').click();
   await summary.fill(nextSummary);
-  await page.keyboard.press('Escape');
+  await publishSheet.getByRole('button', { name: '편집기에 적용', exact: true }).click();
   await expect(publishSheet).toBeHidden();
   await editorTagInput.fill('새태그');
   await editorTagInput.press('Enter');

@@ -5,8 +5,9 @@ import { normalizeSearchQuery } from '../utils/searchQuery';
 
 export type SavePostInput = PostInput;
 
-export type UpdatePostInput = SavePostInput & {
+export type UpdatePostInput = Partial<SavePostInput> & {
   expectedUpdatedAt: string;
+  editAction?: 'save' | 'apply' | 'discard';
 };
 
 interface PostListResponse {
@@ -48,8 +49,10 @@ export async function updatePost(id: string, payload: UpdatePostInput): Promise<
   });
 }
 
-export async function deletePost(id: string): Promise<void> {
-  await requestVoid(`/posts/${id}`, { method: 'DELETE' });
+export async function deletePost(id: string, expectedUpdatedAt: string): Promise<void> {
+  await requestVoid(`/posts/${id}`, {
+    method: 'DELETE', headers: { 'If-Match': JSON.stringify(expectedUpdatedAt) }
+  });
 }
 
 export async function fetchTrashedPosts(signal?: AbortSignal): Promise<Post[]> {

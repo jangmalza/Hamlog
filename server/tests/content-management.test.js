@@ -793,6 +793,23 @@ test('unused upload cleanup keeps referenced images and deletes selected unused 
     );
 });
 
+test('the profile says whether it is the full copy or the reader copy', async () => {
+    const cookies = await loginAsAdmin();
+    await withTrustedOrigin(request(app).put('/api/profile').set('Cookie', cookies)).send({
+        email: 'hidden@example.test',
+        display: { showEmail: false }
+    }).expect(200);
+
+    const signedIn = (await request(app).get('/api/profile').set('Cookie', cookies).expect(200)).body;
+    assert.equal(signedIn.scope, 'admin');
+    assert.equal(signedIn.profile.email, 'hidden@example.test');
+
+    // An expired or missing session gets the reader's copy without the hidden email.
+    const reader = (await request(app).get('/api/profile').set('Cookie', 'token=expired').expect(200)).body;
+    assert.equal(reader.scope, 'public');
+    assert.equal(reader.profile.email, '');
+});
+
 test('profile route recreates a default profile when the profile file is corrupted', async () => {
     await writeFile(profileFilePath, '{ invalid json');
 
@@ -1593,9 +1610,11 @@ test('seo routes ignore non-public posts, escape meta values, and include visibl
     assert.match(rssResponse.text, /<dc:creator><!\[CDATA\[SEO Author\]\]><\/dc:creator>/);
     assert.doesNotMatch(rssResponse.text, /meta-future-post/);
     assert.doesNotMatch(rssResponse.text, /meta-draft-post/);
+    // A post date is a site calendar day (Seoul by default), so the feed dates
+    // it from that day's midnight in Seoul, not from midnight UTC.
     assert.match(
         rssResponse.text,
-        new RegExp(new Date('2026-03-06').toUTCString())
+        new RegExp(new Date('2026-03-06T00:00:00+09:00').toUTCString())
     );
 
     const sitemapResponse = await request(app).get('/sitemap.xml');

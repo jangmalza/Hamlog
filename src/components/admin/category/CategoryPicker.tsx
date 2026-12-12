@@ -82,10 +82,11 @@ const CategoryPicker: React.FC<CategoryPickerProps> = ({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.localStorage.setItem(
-      recentStorageKey,
-      JSON.stringify(recentCategories.slice(0, RECENT_LIMIT))
-    );
+    try {
+      window.localStorage.setItem(recentStorageKey, JSON.stringify(recentCategories.slice(0, RECENT_LIMIT)));
+    } catch {
+      // Recent choices can stay in memory if browser storage is unavailable.
+    }
   }, [recentCategories, recentStorageKey]);
 
   useEffect(() => {

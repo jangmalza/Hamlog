@@ -1,3 +1,4 @@
+import { postSortOptions, reviewLabels, type PostSort, type ReviewFilter } from '../../utils/adminPosts';
 import { useMemo } from 'react';
 import { normalizeCategoryKey } from '../../utils/category';
 import SidebarFilters from './sidebar/SidebarFilters';
@@ -10,6 +11,7 @@ import type { AdminSidebarProps, StatusFilterOption } from './sidebar/types';
 const ITEMS_PER_PAGE = 10;
 
 export default function AdminSidebar({
+  options,
   show,
   embedded = false,
   searchQuery,
@@ -59,7 +61,7 @@ export default function AdminSidebar({
   const statusFilters: StatusFilterOption[] = [
     { key: 'all', label: '전체', count: totalCount },
     { key: 'draft', label: '초안', count: statusCount.draft },
-    { key: 'scheduled', label: '예약', count: statusCount.scheduled },
+    { key: 'scheduled', label: '예약 대기', count: statusCount.scheduled },
     { key: 'published', label: '발행', count: statusCount.published }
   ];
 
@@ -77,6 +79,7 @@ export default function AdminSidebar({
       />
 
       <SidebarFilters
+        options={options}
         searchQuery={searchQuery}
         onSearchChange={onSearchChange}
         filterStatus={filterStatus}
@@ -90,9 +93,30 @@ export default function AdminSidebar({
         quickCategoryNodes={quickCategoryNodes}
       />
 
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <select aria-label="글 정렬" className="min-h-9 grow rounded-md border border-[color:var(--border)] bg-[var(--surface)] px-2"
+          value={options.sort} onChange={e => options.setSort(e.target.value as PostSort)}>
+          {Object.entries(postSortOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <select aria-label="시리즈 필터" className="min-h-9 max-w-full min-w-24 flex-1 truncate rounded-md border border-[color:var(--border)] bg-[var(--surface)] px-2"
+          value={options.series} onChange={e => options.setSeries(e.target.value)}>
+          <option value="">모든 시리즈</option>
+          {options.seriesNames.map(name => <option key={name}>{name}</option>)}
+        </select>
+        <select aria-label="점검 항목" className="min-h-9 grow rounded-md border border-[color:var(--border)] bg-[var(--surface)] px-2"
+          value={options.review} onChange={e => options.setReview(e.target.value as ReviewFilter | '')}>
+          <option value="">모든 점검 항목</option>
+          {Object.entries(reviewLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <span className="text-[var(--text-muted)]">{filteredPosts.length}개 일치</span>
+      </div>
+
       <SidebarListHeader page={page} totalPages={totalPages} onReload={onReload} />
 
       <SidebarPostList
+        key={JSON.stringify([page, searchQuery, filterCategory, filterStatus, options.sort, options.series, options.review, filterCategoryIncludeDescendants])}
+        options={options}
+        categories={categoryTree.allNames}
         loading={loading}
         error={error}
         onReload={onReload}

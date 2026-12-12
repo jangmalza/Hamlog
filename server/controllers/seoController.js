@@ -8,6 +8,7 @@ import { buildRobotsTxt, injectSearchVerificationMeta } from '../utils/searchVer
 import { hasConfiguredSiteUrl, resolveSiteBaseUrl } from '../config/site.js';
 import { DEFAULT_SITE_DESCRIPTION, DEFAULT_SITE_TITLE } from '../utils/siteIdentity.js';
 import { toPublicProfile } from '../utils/publicProfile.js';
+import { SITE_TIME_ZONE, toSiteDateTime } from '../config/timeZone.js';
 import { injectModulePreloads, readClientManifest, resolvePagePreloads } from '../utils/clientManifest.js';
 import {
   buildNotFoundPrerenderContent,
@@ -46,13 +47,9 @@ const setRobotsDirective = (html, content) => replaceHeadTag(
   `<meta name="robots" content="${escapeHtml(content)}" />`
 );
 
-const getArticleDate = (value = '') => {
-  const timestamp = new Date(value);
-  if (Number.isNaN(timestamp.getTime())) {
-    return value || undefined;
-  }
-  return timestamp.toISOString();
-};
+// A post date (YYYY-MM-DD) is a site calendar day: it starts at midnight in the
+// site time zone, not at midnight UTC.
+const getArticleDate = (value = '') => toSiteDateTime(value) || value || undefined;
 
 const resolveCanonicalUrl = (post, baseUrl) => {
   const postUrl = `${baseUrl}/posts/${encodeURIComponent(post.slug)}`;
@@ -305,6 +302,7 @@ export const injectPostMeta = async (req, res) => {
       posts: toPostSummaries(publicPosts),
       categories,
       post: toPostBootstrap(post, description),
+      timeZone: SITE_TIME_ZONE,
       ...(hasConfiguredSiteUrl(profile) ? { siteUrl: baseUrl } : {})
     });
 
@@ -337,7 +335,7 @@ export const getRss = async (req, res) => {
       || resolveHomeMetaDescription(profile, DEFAULT_SITE_DESCRIPTION);
     const items = publishedPosts.map(post => {
       const canonicalUrl = resolveCanonicalUrl(post, baseUrl);
-      const publishedDate = new Date(post.publishedAt);
+      const publishedDate = new Date(toSiteDateTime(post.publishedAt));
       const pubDate = Number.isNaN(publishedDate.getTime())
         ? new Date(post.updatedAt || 0).toUTCString()
         : publishedDate.toUTCString();

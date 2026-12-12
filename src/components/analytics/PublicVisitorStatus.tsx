@@ -23,7 +23,7 @@ const PublicVisitorStatus = () => {
       </div>
       <div className="flex min-h-8 items-center gap-1.5">
         <span
-          className={`h-1.5 w-1.5 rounded-full ${summary ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'}`}
+          className={`h-1.5 w-1.5 rounded-full ${summary ? 'bg-[var(--accent)] dark:bg-emerald-500' : 'bg-[var(--text-muted)]'}`}
           aria-hidden="true"
         />
         <dt>실시간</dt>

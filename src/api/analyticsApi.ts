@@ -22,8 +22,8 @@ export const recordAnalyticsHeartbeat = (path: string) => (
   postAnalyticsEvent('/analytics/heartbeat', { path })
 );
 
-export const fetchAnalyticsSummary = () => (
-  requestJson<AnalyticsSummary>('/analytics/summary')
+export const fetchAnalyticsSummary = (days = 7) => (
+  requestJson<AnalyticsSummary>(days === 7 ? '/analytics/summary' : `/analytics/summary?days=${days}`)
 );
 
 export const fetchPublicAnalyticsSummary = (options?: RequestInit) => (
