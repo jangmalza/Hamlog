@@ -6,6 +6,8 @@ import { parseAdminSection } from '../utils/adminSections';
 interface AdminLocationUpdates {
   section?: AdminSection;
   post?: string | null;
+  list?: Record<string, string | undefined>;
+  history?: boolean;
 }
 
 interface AdminLocationOptions {
@@ -16,7 +18,8 @@ export const useAdminRouteState = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const sectionParam = searchParams.get('section');
   const activeSection = parseAdminSection(sectionParam);
-  const activeId = searchParams.get('post');
+  const activeId = activeSection === 'posts' ? searchParams.get('post') : null;
+  const editing = activeSection === 'posts' && Boolean(activeId || searchParams.get('new') === '1');
 
   const updateAdminLocation = useCallback((
     updates: AdminLocationUpdates,
@@ -29,11 +32,24 @@ export const useAdminRouteState = () => {
         next.set('section', updates.section);
       }
 
+      if (updates.list) {
+        for (const key of [...next.keys()]) next.delete(key);
+        next.set('section', 'posts');
+        for (const [key, value] of Object.entries(updates.list)) {
+          if (value) next.set(key, value);
+        }
+      }
+      if (updates.post !== undefined || updates.section !== undefined) {
+        next.delete('post');
+        next.delete('new');
+        next.delete('history');
+      }
       if (updates.post !== undefined) {
         if (updates.post) {
           next.set('post', updates.post);
+          if (updates.history) next.set('history', '1');
         } else {
-          next.delete('post');
+          next.set('new', '1');
         }
       }
 
@@ -43,12 +59,17 @@ export const useAdminRouteState = () => {
 
   useEffect(() => {
     if (!sectionParam) {
-      updateAdminLocation({ section: activeSection }, { replace: true });
+      setSearchParams(current => {
+        const next = new URLSearchParams(current);
+        next.set('section', activeSection);
+        return next;
+      }, { replace: true });
     }
-  }, [activeSection, sectionParam, updateAdminLocation]);
+  }, [activeSection, sectionParam, setSearchParams]);
 
   return {
     activeId,
+    editing,
     activeSection,
     updateAdminLocation
   };

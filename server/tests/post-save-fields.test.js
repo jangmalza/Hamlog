@@ -417,3 +417,60 @@ test('the upload library is private and only includes regular image files', asyn
   assert.deepEqual(result.body.files.map(item => item.url), ['/uploads/sample.webp']);
   assert.match(result.headers['cache-control'], /no-store/);
 });
+
+test('management lists require login, paginate after filtering and keep both article bodies out of summaries', async () => {
+  const cookies = await login();
+  const url = '/api/posts/manage/list';
+  await request(app).get(url).expect(401);
+  await request(app).get('/api/posts?editor=missing').expect(401);
+  const get = query => request(app).get(url).set('Cookie', cookies).query(query);
+  const first = await create(cookies, { title: '기존 제목', tags: ['테스트'], series: '기존 연재' });
+  const edit = (await update(cookies, first, {
+    editAction: 'save', title: '수정한 제목', series: '새 시리즈', category: '기술',
+    tags: ['서버'], contentJson: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '초안의 고유 문장' }] }] }
+  }).expect(200)).body;
+  for (let i = 1; i <= 11; i++) {
+    await create(cookies, { slug: 'entry-' + i, status: 'draft', tags: ['모음'], title: '검색 항목 ' + i, publishedAt: '2026-02-' + String(i).padStart(2, '0') });
+  }
+  const page = (await get({ tag: '모음', page: 2, size: 10, sort: 'published', q: '검색 항목' }).expect(200)).body;
+  assert.equal(page.total, 11);
+  assert.deepEqual(page.posts.map(post => post.slug), ['entry-1']);
+  assert.equal(page.counts.draft, 11);
+  const dated = (await get({ date: 'published', from: '2026-02-03', to: '2026-02-05', tag: '모음' }).expect(200)).body;
+  assert.equal(dated.total, 3);
+  const filtered = (await get({ status: 'editing', series: '새 시리즈', category: '기술', tag: '서버', q: '고유 문장' }).expect(200)).body;
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.posts[0].title, '기존 제목');
+  assert.equal(filtered.posts[0].editDraft.title, '수정한 제목');
+  assert.doesNotMatch(JSON.stringify(filtered.posts), /contentHtml|contentJson|고유 문장/);
+  const selected = (await get({ selection: 1, tag: '모음', size: 10 }).expect(200)).body;
+  assert.equal(selected.selection.length, 11);
+  const editor = (await request(app).get('/api/posts').query({ editor: first.id }).set('Cookie', cookies).expect(200)).body;
+  assert.deepEqual(editor.posts.filter(post => post.contentJson).map(post => post.id), [first.id]);
+  const detail = '/api/posts/manage/item/' + first.id;
+  await request(app).get(detail).expect(401);
+  const full = (await request(app).get(detail).set('Cookie', cookies).expect(200)).body;
+  assert.match(full.editDraft.contentHtml, /초안의 고유 문장/);
+  assert.equal(full.updatedAt, edit.updatedAt);
+  await get({ size: 100000 }).expect(400);
+  await get({ from: '2026-02-03', to: '2026-02-01' }).expect(400);
+});
+
+for (const editing of [true, false]) {
+  test('trash keeps both titles and privately restores the chosen ' + (editing ? 'working copy' : 'original'), async () => {
+    const cookies = await login();
+    const original = await create(cookies);
+    const edited = (await update(cookies, original, { editAction: 'save', title: '수정 중인 글', slug: 'new-slug' }).expect(200)).body;
+    const endpoint = '/api/posts/' + original.id;
+    await trusted(request(app).delete(endpoint).set('Cookie', cookies)).set('If-Match', JSON.stringify(edited.updatedAt)).expect(204);
+    const trash = (await request(app).get('/api/posts/trash/list').set('Cookie', cookies).expect(200)).body.posts[0];
+    assert.equal(trash.editDraft.title, '수정 중인 글');
+    assert.equal(trash.editDraft.contentHtml, undefined);
+    const restore = (await trusted(request(app).post(endpoint + '/trash/restore').set('Cookie', cookies))
+      .send({ source: editing ? 'editing' : undefined, expectedDeletedAt: trash.deletedAt }).expect(200)).body;
+    assert.equal(restore.title, editing ? '수정 중인 글' : original.title);
+    assert.equal(restore.slug, original.slug);
+    assert.equal(restore.status, 'draft');
+    await request(app).get('/api/posts/' + original.slug).expect(404);
+  });
+}

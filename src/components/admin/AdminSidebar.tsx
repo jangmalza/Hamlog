@@ -26,6 +26,7 @@ export default function AdminSidebar({
   onPageChange,
   onNew,
   onOpenTrash,
+  onManage,
   saving,
   onSelect,
   filteredPosts,
@@ -78,6 +79,8 @@ export default function AdminSidebar({
         onNew={onNew}
       />
 
+      <button type="button" className="min-h-9 rounded-md bg-[var(--accent-soft)] text-sm font-semibold text-[var(--accent-strong)]" onClick={onManage}>전체 글 관리</button>
+
       <SidebarFilters
         options={options}
         searchQuery={searchQuery}
@@ -116,7 +119,6 @@ export default function AdminSidebar({
       <SidebarPostList
         key={JSON.stringify([page, searchQuery, filterCategory, filterStatus, options.sort, options.series, options.review, filterCategoryIncludeDescendants])}
         options={options}
-        categories={categoryTree.allNames}
         loading={loading}
         error={error}
         onReload={onReload}

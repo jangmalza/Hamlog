@@ -5,6 +5,8 @@ const CATEGORY_SECTIONS: AdminSection[] = ['dashboard', 'posts', 'categories'];
 
 interface UseAdminDataBootstrapOptions {
   activeSection: AdminSection;
+  postsEnabled: boolean;
+  needsDetail: boolean;
   postsLoadedMode: 'none' | 'summary' | 'full';
   postsLoading: boolean;
   postsError: string | null;
@@ -15,6 +17,8 @@ interface UseAdminDataBootstrapOptions {
 
 export const useAdminDataBootstrap = ({
   activeSection,
+  postsEnabled,
+  needsDetail,
   postsLoadedMode,
   postsLoading,
   postsError,
@@ -26,10 +30,10 @@ export const useAdminDataBootstrap = ({
   const [profileRequested, setProfileRequested] = useState(false);
 
   useEffect(() => {
-    if (postsLoadedMode !== 'full' && !postsLoading && !postsError) {
+    if (postsEnabled && postsLoadedMode !== 'full' && (!postsLoading || needsDetail) && !postsError) {
       void fetchPosts('full');
     }
-  }, [fetchPosts, postsLoadedMode, postsLoading, postsError]);
+  }, [postsEnabled, needsDetail, fetchPosts, postsLoadedMode, postsLoading, postsError]);
 
   useEffect(() => {
     if (categoriesRequested) return;

@@ -11,7 +11,7 @@ async function openWorkspace(page: Page) {
     data: { password: process.env.ADMIN_PASSWORD ?? 'e2e-password' }
   });
   expect(login.ok(), `로그인 실패 (${login.status()}): ${await login.text()}`).toBe(true);
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await expect(page.getByPlaceholder('제목을 입력하세요')).toBeVisible();
   const unique = `${Date.now()}-${test.info().parallelIndex}`;
   const created = await page.evaluate(async unique => {
@@ -115,6 +115,39 @@ async function expectFittingWorkspace(page: Page) {
     return actual === expected;
   })).toBe(true);
 }
+
+test('short drafts fill the space above the tags and fixed action bar after resize and focus changes', async ({ page }) => {
+  const login = await page.request.post('/api/auth/login', {
+    data: { password: process.env.ADMIN_PASSWORD ?? 'e2e-password' }
+  });
+  expect(login.ok()).toBe(true);
+  await page.goto('/admin?section=posts&new=1');
+  const editor = page.getByRole('textbox', { name: '글 본문' });
+  await expect(editor).toBeVisible();
+
+  const expectFilled = async () => {
+    await expect.poll(() => editor.evaluate(element => {
+      const bottom = element.getBoundingClientRect().bottom;
+      const tags = document.querySelector('input[placeholder="#태그입력"]')!.getBoundingClientRect();
+      const bar = document.querySelector('[data-editor-bottom-edge]')!.getBoundingClientRect();
+      return bottom <= tags.top && tags.bottom <= bar.top && bar.top - bottom < 70
+        && document.documentElement.scrollHeight <= window.innerHeight + 1;
+    })).toBe(true);
+  };
+
+  await page.setViewportSize({ width: 1033, height: 1257 });
+  await expectFilled();
+  await editor.click({ position: { x: 25, y: (await editor.boundingBox())!.height - 30 } });
+  await expect(editor).toBeFocused();
+  await page.keyboard.type('Filling the writing area');
+  await choosePostMenuItem(page, '집중 모드 켜기');
+  await expectFilled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectFilled();
+  await page.getByRole('button', { name: '집중 모드 끄기' }).click();
+  await expectFilled();
+  await expect(editor).toHaveText('Filling the writing area');
+});
 
 test('desktop side tool and post list open and close without losing edits', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });

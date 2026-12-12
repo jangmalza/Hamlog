@@ -73,7 +73,7 @@ test('the first draft save preserves both undo and redo after receiving the post
     if (path.endsWith('/revisions')) return route.fulfill({ json: [] });
     await route.continue();
   });
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await page.getByRole('textbox', { name: '글 제목' }).fill(created.title);
   const editor = page.locator('.ProseMirror');
   await editor.fill('첫 편집');
@@ -127,7 +127,7 @@ test('a new-post save preserves later typing, migrates recovery and rejects repe
       await route.fulfill({ json: [] });
     } else await route.continue();
   });
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   const title = page.getByPlaceholder('제목을 입력하세요');
   const editor = page.locator('.ProseMirror');
   await title.fill('저장 전 제목');

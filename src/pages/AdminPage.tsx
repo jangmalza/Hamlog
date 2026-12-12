@@ -1,7 +1,8 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import AdminHeader from '../components/admin/AdminHeader';
 import AdminNotice from '../components/admin/AdminNotice';
+import PostManager from '../components/admin/management/PostManager';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import CategorySection from '../components/admin/sections/CategorySection';
 import DashboardSection from '../components/admin/sections/DashboardSection';
@@ -42,7 +43,8 @@ const AdminPage: React.FC = () => {
   const postFetchError = usePostStore(state => state.fetchError);
   const loadedMode = usePostStore(state => state.loadedMode);
   const fullPostIds = usePostStore(state => state.fullPostIds);
-  const fetchPosts = usePostStore(state => state.fetchPosts);
+  const loadEditorPosts = usePostStore(state => state.fetchPosts);
+  const loadedEditorId = usePostStore(state => state.loadedEditorId);
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -55,7 +57,17 @@ const AdminPage: React.FC = () => {
   const isWideWorkspace = useMediaQuery('(min-width: 1536px)');
   const postListVisible = !writingFocus && (isWideWorkspace ? desktopPostListOpen : postListOpen);
   const postListFocusTargetRef = useRef<'list' | 'editor' | null>(null);
-  const { activeId, activeSection, updateAdminLocation } = useAdminRouteState();
+  const { activeId, activeSection, editing, updateAdminLocation } = useAdminRouteState();
+  const managing = activeSection === 'posts' && !editing;
+  const fetchPosts = useCallback(() => loadEditorPosts('full', activeId ?? ''), [activeId, loadEditorPosts]);
+  const needsDetail = Boolean(activeId && loadedEditorId !== activeId && !fullPostIds.includes(activeId));
+  useEffect(() => {
+    if (!managing) return;
+    usePostStore.getState().invalidateEditorIndex();
+    setWritingFocus(false);
+    setDesktopPostListOpen(false);
+    setPostListOpen(false);
+  }, [managing]);
   const resolvedPostRef = useRef<Post | null>(null);
   const fetchedPost = activeId && fullPostIds.includes(activeId)
     ? posts.find(post => post.id === activeId) ?? null
@@ -128,7 +140,9 @@ const AdminPage: React.FC = () => {
 
   useAdminDataBootstrap({
     activeSection,
-    postsLoadedMode: loadedMode,
+    needsDetail,
+    postsEnabled: editing || activeSection === 'categories' || activeSection === 'dashboard',
+    postsLoadedMode: needsDetail ? 'none' : loadedMode,
     postsLoading: loading,
     postsError: postFetchError,
     fetchPosts,
@@ -168,7 +182,7 @@ const AdminPage: React.FC = () => {
   };
 
   const handleSectionChange = (section: AdminSection) => {
-    if (section === activeSection) return;
+    if (section === activeSection && !editing) return;
     if (!confirmEditorNavigation()) return;
     updateAdminLocation({ section });
   };
@@ -229,11 +243,11 @@ const AdminPage: React.FC = () => {
   };
 
   const waitingForRequestedPost = Boolean(activeId && !activePost);
-  const requestedPostLoading = loading || (!postFetchError && loadedMode !== 'full');
+  const requestedPostLoading = loading || (!postFetchError && (loadedMode !== 'full' || needsDetail));
 
   return (
     <div className="admin-compact min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300">
-      <div className={writingFocus && activeSection === 'posts' ? 'hidden' : 'contents'}>
+      <div className={writingFocus && editing ? 'hidden' : 'contents'}>
         <AdminHeader
           activeSection={activeSection}
           sections={ADMIN_SECTIONS}
@@ -249,7 +263,7 @@ const AdminPage: React.FC = () => {
         tone={adminNoticeTone}
         onClose={clearAdminNotice}
       />
-      <main className="mx-auto max-w-[1700px] px-2 py-4 sm:px-4 sm:py-5">
+      <main className={`mx-auto max-w-[1700px] px-2 sm:px-4 ${editing ? '' : 'py-4 sm:py-5'}`}>
         <section className="space-y-6">
           {activeSection === 'comments' && <CommentModerationSection />}
           {activeSection === 'dashboard' && (
@@ -261,20 +275,9 @@ const AdminPage: React.FC = () => {
               analytics={visitorAnalytics}
               onNew={handleNew}
               onComments={() => handleSectionChange('comments')}
-              onList={filter => {
-                setFilterStatus(filter.status ?? 'all');
-                setFilterCategory(filter.category ?? 'all');
-                setFilterCategoryIncludeDescendants(!filter.category);
-                setSort(filter.sort ?? 'published');
-                setReview(filter.review ?? '');
-                setSearchQuery('');
-                setSeries('');
-                setPage(1);
-                setWritingFocus(false);
-                setDesktopPostListOpen(true);
-                setPostListVisibility(true);
-                updateAdminLocation({ section: 'posts' });
-              }}
+              onList={filter => updateAdminLocation({ list: {
+                status: filter.status, category: filter.category, sort: filter.sort, review: filter.review
+              } })}
             />
           )}
 
@@ -309,11 +312,20 @@ const AdminPage: React.FC = () => {
             />
           )}
 
-          {activeSection === 'posts' && (
+          {managing && <PostManager
+            onEdit={(id, history) => updateAdminLocation({ post: id, history })}
+            onNew={handleNew}
+            onChanged={() => {
+              usePostStore.getState().invalidateEditorIndex();
+              void loadCategories();
+            }}
+          />}
+
+          {editing && (
             <div className={`grid min-w-0 gap-4 ${desktopPostListOpen && !writingFocus ? '2xl:grid-cols-[340px_minmax(0,1fr)]' : ''}`}>
               <div
                 id="admin-post-list-panel"
-                className={`${postListVisible ? 'block' : 'hidden'} mx-auto min-w-0 w-full max-w-[640px] 2xl:mx-0 2xl:max-w-none`}
+                className={`${postListVisible ? 'block' : 'hidden'} mx-auto min-w-0 w-full max-w-[640px] pt-4 sm:pt-5 2xl:mx-0 2xl:max-w-none`}
               >
                 <div className="mb-3 flex justify-end 2xl:hidden">
                   <button
@@ -330,8 +342,9 @@ const AdminPage: React.FC = () => {
                 </div>
                 <AdminSidebar
                   show
-                  options={{ now, editorDirty, sort, setSort, review, setReview, series, setSeries,
-                    seriesNames: Array.from(new Set(posts.flatMap(post => post.series ? [post.series] : []))).sort() }}
+                  onManage={() => handleSectionChange('posts')}
+                  options={{ now, sort, setSort, review, setReview, series, setSeries,
+                    seriesNames: Array.from(new Set(posts.flatMap(post => (post.editDraft ?? post).series || []))).sort() }}
                   searchQuery={searchQuery}
                   onSearchChange={setSearchQuery}
                   filterStatus={filterStatus}
@@ -359,7 +372,7 @@ const AdminPage: React.FC = () => {
 
               <div
                 id="admin-post-editor-panel"
-                className={`${postListOpen && !writingFocus ? 'hidden' : 'block'} -mt-4 min-w-0 sm:-mt-5 2xl:block`}
+                className={`${postListOpen && !writingFocus ? 'hidden' : 'block'} min-w-0 2xl:block`}
               >
                 {waitingForRequestedPost ? (
                   <section
@@ -377,7 +390,7 @@ const AdminPage: React.FC = () => {
                         <p className="mt-2 text-sm text-[var(--text-muted)]">
                           {postFetchError || '글이 삭제되었거나 현재 목록에 없습니다. 다시 불러오거나 다른 글을 선택해 주세요.'}
                         </p>
-                        <button type="button" onClick={() => void fetchPosts('full')}
+                        <button type="button" onClick={() => void fetchPosts()}
                           className="mt-4 min-h-11 rounded-lg border border-[color:var(--border)] px-4 text-sm font-semibold">
                           다시 시도
                         </button>
@@ -401,7 +414,7 @@ const AdminPage: React.FC = () => {
                         className="mb-3 mt-8 rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-4 text-sm sm:mt-9">
                         <p>글 목록을 갱신하지 못했습니다. 편집 중인 내용은 유지됩니다.</p>
                         <p className="mt-1 text-[var(--text-muted)]">{postFetchError}</p>
-                        <button type="button" disabled={loading} onClick={() => void fetchPosts('full')}
+                        <button type="button" disabled={loading} onClick={() => void fetchPosts()}
                           className="mt-2 min-h-11 rounded-lg border border-[color:var(--border)] px-4 font-semibold disabled:opacity-50">
                           다시 시도
                         </button>
@@ -417,6 +430,7 @@ const AdminPage: React.FC = () => {
                           now={now}
                           post={activePost}
                           requestedPostId={activeId}
+                          onCancelledUpload={message => showAdminNotice(message, 'error')}
                           onSaveSuccess={handleSaveSuccess}
                           onDeleteSuccess={handleDeleteSuccess}
                           categoryTree={categoryTree}

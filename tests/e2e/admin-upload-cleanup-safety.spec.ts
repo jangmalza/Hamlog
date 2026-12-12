@@ -52,7 +52,7 @@ test('image cleanup protects current and recovery drafts and requires explicit s
     deleted.push(route.request().postDataJSON());
     await route.fulfill({ json: { deleted: [orphan], deletedBytes: orphan.size, remainingUnused: [] } });
   });
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await page.getByPlaceholder('제목을 입력하세요').fill('이미지를 정리하는 중인 초안');
   await setCoverByAddress(page, '/uploads/current-cover.webp');
   const inspector = await openImageCleanup(page);
@@ -81,7 +81,7 @@ test('image cleanup fails closed when browser recovery storage cannot be checked
     data: { password: process.env.ADMIN_PASSWORD ?? 'e2e-password' }
   });
   expect(login.ok()).toBe(true);
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   const inspector = await openImageCleanup(page);
   await page.evaluate(() => {
     Object.defineProperty(window, 'localStorage', {

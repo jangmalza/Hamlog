@@ -31,7 +31,7 @@ export default function SidebarFilters({
       <div className="relative">
         <input
           type="search"
-          placeholder="제목, 본문, 태그, 시리즈 검색"
+          placeholder="제목, 태그, 시리즈 검색"
           aria-label="글 검색"
           value={searchQuery}
           onChange={event => onSearchChange(event.target.value)}

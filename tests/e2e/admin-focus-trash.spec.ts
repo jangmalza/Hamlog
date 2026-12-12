@@ -102,7 +102,7 @@ for (const width of [320, 390, 1600]) {
 test('trash restores privately without replacing current edits and permanently deletes only after title confirmation', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await login(page);
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await expect(page.getByPlaceholder('제목을 입력하세요')).toBeVisible();
   const slug = `trash-e2e-${Date.now()}`;
   const created = await browserApi(page, '/api/posts', 'POST', {
@@ -171,7 +171,7 @@ test('mobile trash reports loading errors, retries, and traps keyboard focus', a
   await page.route('**/api/posts/trash/list', route => route.fulfill(fails
     ? { status: 500, json: { message: '휴지통 테스트 조회 실패' } }
     : { json: { posts: [], total: 0 } }));
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await page.getByRole('button', { name: '글 목록', exact: true }).click();
   const trigger = page.getByRole('button', { name: '휴지통 열기', exact: true });
   await trigger.click();

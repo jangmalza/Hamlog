@@ -1,10 +1,9 @@
 import LoadingSpinner from '../../LoadingSpinner';
-import SidebarActions from './SidebarActions';
+import SidebarPostListItem from './SidebarPostListItem';
 import type { SidebarPostListProps } from './types';
 
 export default function SidebarPostList({
   options,
-  categories,
   loading,
   error,
   onReload,
@@ -38,8 +37,8 @@ export default function SidebarPostList({
   return (
     <div className="flex flex-col gap-0.5">
       {error && <p role="alert" className="break-words text-xs text-[var(--danger)]">{error}</p>}
-      <SidebarActions posts={posts} categories={categories} activeId={activeId}
-        onSelect={onSelect} disabled={loading} editorDirty={options.editorDirty} now={options.now} />
+      {posts.map(post => <SidebarPostListItem key={post.id} post={post} selected={activeId === post.id}
+        now={options.now} onSelect={onSelect} />)}
 
       {posts.length === 0 && (
         <div className="px-4 py-10 text-center text-sm text-[var(--text-muted)]">

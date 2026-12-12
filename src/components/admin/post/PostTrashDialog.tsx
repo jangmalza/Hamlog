@@ -20,7 +20,7 @@ export default function PostTrashDialog({ onClose, onRestored, onEdit, onDeleted
   const [restoredPost, setRestoredPost] = useState<Post | null>(null);
   const matches = posts.filter(post => {
     if (day && (!post.deletedAt || !Number.isFinite(Date.parse(post.deletedAt)) || formatSiteDate(Date.parse(post.deletedAt)) !== day)) return false;
-    return [post.title, post.slug].some(value => value?.toLowerCase().includes(query.trim().toLowerCase()));
+    return [post.title, post.slug, post.editDraft?.title, post.editDraft?.slug].some(value => value?.toLowerCase().includes(query.trim().toLowerCase()));
   });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -62,7 +62,7 @@ export default function PostTrashDialog({ onClose, onRestored, onEdit, onDeleted
     };
   }, [refresh]);
 
-  const act = async (post: Post, permanent = false) => {
+  const act = async (post: Post, permanent = false, source?: 'editing') => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusyId(post.id);
@@ -74,10 +74,10 @@ export default function PostTrashDialog({ onClose, onRestored, onEdit, onDeleted
         onDeleted(post.id);
         setNotice('글과 댓글·수정 이력·조회수를 영구삭제했습니다. 첨부 이미지는 별도 이미지 정리에서 관리합니다.');
       } else {
-        const restored = await restoreTrashedPost(post);
+        const restored = await restoreTrashedPost(post, source);
         onRestored(restored);
         setRestoredPost(restored);
-        setNotice('글을 비공개 초안으로 복원했습니다. 글 목록에서 확인한 뒤 발행해 주세요.');
+        setNotice('글을 비공개 초안으로 복원했습니다. 복원한 글 편집에서 내용을 확인해 주세요.');
       }
       setPosts(current => current.filter(item => item.id !== post.id));
       setDeleteTarget(null);
@@ -138,11 +138,14 @@ export default function PostTrashDialog({ onClose, onRestored, onEdit, onDeleted
             {posts.length > 0 && !matches.length && <li>조건에 맞는 글이 없습니다.</li>}
             {matches.map(post => <li key={post.id} className="space-y-3 rounded-lg border border-[color:var(--border)] p-3">
               <h3 className="break-words text-sm font-semibold">{post.title}</h3>
+              {post.editDraft && <p className="break-words text-sm text-[var(--accent-strong)]">수정 초안 · {post.editDraft.title}</p>}
               <p className="text-xs text-[var(--text-muted)]">휴지통 이동: {post.deletedAt ? new Date(post.deletedAt).toLocaleString('ko-KR', { timeZone: getSiteTimeZone() }) : '알 수 없음'}</p>
               {Object.hasOwn(post, 'purgeRequestedAt') && <p className="text-sm text-red-600 dark:text-red-300">영구삭제 정리가 완료되지 않았습니다. 일부 데이터가 이미 삭제되었으므로 복원할 수 없습니다. 영구삭제를 재시도해 주세요.</p>}
               {uncertainDeletionIds.has(post.id) && <p className="text-sm text-red-600 dark:text-red-300">삭제 요청의 결과를 확인하지 못했습니다. 휴지통을 새로고침한 뒤 진행해 주세요.</p>}
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={Boolean(busyId) || Object.hasOwn(post, 'purgeRequestedAt') || uncertainDeletionIds.has(post.id)} onClick={() => void act(post)} className={buttonClass}>초안으로 복원</button>
+                <button type="button" disabled={Boolean(busyId) || Object.hasOwn(post, 'purgeRequestedAt') || uncertainDeletionIds.has(post.id)} onClick={() => void act(post)} className={buttonClass}>{post.editDraft ? '기존 버전 복원' : '초안으로 복원'}</button>
+                {post.editDraft && <button type="button" className={buttonClass} disabled={Boolean(busyId) || uncertainDeletionIds.has(post.id)}
+                  onClick={() => void act(post, false, 'editing')}>수정 초안 복원</button>}
                 <button type="button" disabled={Boolean(busyId) || uncertainDeletionIds.has(post.id)} onClick={() => { setDeleteTarget(post); setConfirmation(''); }} className={`${buttonClass} !text-red-600 dark:!text-red-300`}>{Object.hasOwn(post, 'purgeRequestedAt') ? '영구삭제 재시도' : '영구삭제'}</button>
               </div>
               {deleteTarget?.id === post.id && <div className="space-y-2 border-t border-[color:var(--border)] pt-3">

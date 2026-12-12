@@ -17,7 +17,7 @@ test('production home defers the editor bundle until the authenticated editor op
     data: { password: process.env.ADMIN_PASSWORD ?? 'e2e-password' }
   });
   expect(login.ok()).toBe(true);
-  await page.goto(`${backendOrigin}/admin?section=posts`);
+  await page.goto(`${backendOrigin}/admin?section=posts&new=1`);
   await expect(page.getByRole('textbox', { name: '글 본문', exact: true })).toBeEditable();
   expect(scripts.some(pathname => pathname.includes('/editor-vendor-'))).toBe(true);
 });
@@ -49,6 +49,9 @@ test('production admin dashboard defers the editor until the post workspace open
   const menu = page.getByRole('navigation', { name: '관리 메뉴' });
   try {
     await menu.getByRole('button', { name: '글 관리', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '글 관리' })).toBeVisible();
+    expect(editorScripts).toEqual([]);
+    await page.getByRole('button', { name: '새 글 작성', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: '편집기를 불러오는 중...' })).toBeVisible();
     await expect(menu.getByRole('button', { name: '대시보드', exact: true })).toBeEnabled();
     await expect(page.locator('.ProseMirror')).toHaveCount(0);

@@ -181,7 +181,7 @@ test('a new draft remains editable during an unrelated delayed list read', async
     await pending.promise;
     await route.fulfill({ json: { posts: [], total: 0 } });
   });
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   const title = page.getByPlaceholder('제목을 입력하세요');
   await title.fill('목록과 독립적인 새 초안');
   await page.locator('.ProseMirror').fill('새 초안의 본문');
@@ -219,7 +219,7 @@ test('creating during a summary-to-full read verifies only the new document and 
     if (request.method() === 'GET' && path.endsWith('/revisions')) return route.fulfill({ json: [] });
     return route.fulfill({ status: 405, json: { message: 'Unexpected write' } });
   });
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await expect.poll(() => reads).toBe(1);
   await page.evaluate(async post => {
     const modulePath = '/src/store/postStore.ts';

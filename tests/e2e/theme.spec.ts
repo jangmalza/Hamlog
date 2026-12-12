@@ -147,7 +147,7 @@ for (const preference of ['system', 'light'] as const) {
 test('dark editor, dialogs, and public diagrams stay readable without changing saved content', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await expect(page.getByRole('radiogroup', { name: themeControl }).getByRole('radio', { name: '기기 설정' })).toBeChecked();
   await page.getByLabel('관리자 비밀번호', { exact: true }).fill(process.env.ADMIN_PASSWORD ?? 'e2e-password');
   await page.getByRole('button', { name: '로그인', exact: true }).click();

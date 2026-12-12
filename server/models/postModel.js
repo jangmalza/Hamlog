@@ -2,6 +2,7 @@ import { readFile, mkdir, readdir, unlink, open, stat } from 'fs/promises';
 import path from 'path';
 import { postsFilePath, dataDir, postsDir } from '../config/paths.js';
 import { writeFileAtomic, writeJsonAtomic } from '../utils/fsUtils.js';
+import { toPostSummaries } from '../utils/postSummaries.js';
 import { readPostDeletionIntents } from './postDeletionModel.js';
 import {
     normalizeContentJson,
@@ -138,7 +139,7 @@ async function loadIndex() {
     }
 }
 
-async function readIndexPosts() {
+async function readIndexPosts(detailId) {
     let index = indexCache;
     if (!index || index.signature !== await readIndexSignature()) {
         const loaded = await loadIndex();
@@ -147,7 +148,9 @@ async function readIndexPosts() {
         index = loaded;
     }
     // Callers may modify what they receive; the cached posts must stay intact.
-    return index.entries.map(entry => structuredClone(entry.post));
+    return index.entries.map(({ post }) => structuredClone(
+        detailId === undefined || post.id === detailId ? post : toPostSummaries([post])[0]
+    ));
 }
 
 async function readStoredPostFile(postPath) {
@@ -163,8 +166,8 @@ async function readStoredPostFile(postPath) {
  * Reads all posts from the posts.json index, with posts whose permanent
  * deletion is in progress taken from their deletion intents.
  */
-export async function readPosts() {
-    const posts = await readIndexPosts();
+export async function readPosts({ detailId } = {}) {
+    const posts = await readIndexPosts(detailId);
     const pending = await readPostDeletionIntents();
     const pendingIds = new Set(pending.map(post => post.id));
     return [...posts.filter(post => !pendingIds.has(post.id)), ...pending.map(post => normalizePost(post))];

@@ -17,7 +17,10 @@ import { toPublicPostDetail } from '../utils/seoContent.js';
 export const getPosts = async (req, res) => {
     try {
         const summaryOnly = req.query.summary === 'true';
-        const result = await getAllPostsService(Boolean(req.user) && !summaryOnly, summaryOnly);
+        const detailId = req.query.editor;
+        if (detailId !== undefined && !req.user) return res.status(401).json({ message: '관리자 로그인이 필요합니다.' });
+        if (detailId !== undefined && typeof detailId !== 'string') return res.status(400).json({ message: '잘못된 글 ID입니다.' });
+        const result = await getAllPostsService(Boolean(req.user) && !summaryOnly, summaryOnly, detailId);
         if (req.user && !summaryOnly) res.set('Cache-Control', 'no-store');
         res.json({ posts: result.data, total: result.data.length });
     } catch (error) {

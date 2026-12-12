@@ -17,6 +17,7 @@ export default function SidebarPostListItem({
   now,
   onSelect
 }: SidebarPostListItemProps) {
+  const item = post.editDraft ?? post;
   const normalizedStatus = normalizePostStatus(post.status);
   const statusMeta = getPostStatusLabel(adminStatus(post, now));
 
@@ -34,15 +35,16 @@ export default function SidebarPostListItem({
             className="font-display break-words [overflow-wrap:anywhere] text-sm font-semibold leading-snug text-[var(--text)]"
           >
             {post.editDraft && <span className="mr-1 text-xs text-[var(--accent-strong)]">수정 초안</span>}
-            {post.editDraft?.title || post.title || '제목 없음'}
+            {item.title || '제목 없음'}
           </h3>
+          {post.editDraft && <p className="text-xs text-[var(--text-muted)]">기존 제목 · {post.title}</p>}
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-            {post.featured && (
+            {item.featured && (
               <span className="text-[10px] font-semibold text-[var(--accent-strong)]">
                 인기
               </span>
             )}
-            <span>{post.category || '미분류'}</span>
+            <span>{item.category || '미분류'}</span>
             <span>조회 {(post.views ?? 0).toLocaleString()}회</span>
             <span>
               {normalizedStatus === 'scheduled' && post.scheduledAt
@@ -58,9 +60,9 @@ export default function SidebarPostListItem({
         </span>
       </div>
 
-      {post.series && (
+      {item.series && (
         <div className="truncate text-[11px] text-[var(--text-muted)]">
-          {post.series}{post.seriesOrder ? ' · ' + post.seriesOrder + '편' : ''}
+          {item.series}{item.seriesOrder ? ' · ' + item.seriesOrder + '편' : ''}
         </div>
       )}
     </button>

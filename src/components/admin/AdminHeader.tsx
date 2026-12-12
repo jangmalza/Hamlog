@@ -47,7 +47,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
 
   return (
     <header ref={headerRef} className="sticky top-0 z-40 border-b border-[color:var(--border)] bg-[var(--surface-overlay)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1700px] flex-col items-stretch gap-3 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="mx-auto flex max-w-[1700px] flex-col items-stretch gap-1 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         {logoutError && (
           <p className="sr-only" role="alert">{logoutError}</p>
         )}
@@ -56,15 +56,16 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
           sections={sections}
           onChange={onSectionChange}
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2">
           <ThemeSelect />
           <button
             onClick={onLogout}
+            aria-label={isLoggingOut ? '로그아웃 중...' : '로그아웃'}
             disabled={isLoggingOut}
             className="inline-flex items-center gap-2 rounded-md px-2.5 py-2 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <LogOut size={16} />
-            {isLoggingOut ? '로그아웃 중...' : '로그아웃'}
+            <span className="hidden min-[360px]:inline">{isLoggingOut ? '로그아웃 중...' : '로그아웃'}</span>
           </button>
           <Link
             to="/"

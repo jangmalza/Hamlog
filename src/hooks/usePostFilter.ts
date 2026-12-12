@@ -85,12 +85,12 @@ export function usePostFilter({ posts, categoryTree, now }: UsePostFilterProps) 
     const filteredPosts = useMemo(() => {
         let result = posts;
         if (filterStatus !== 'all') result = result.filter(post => adminStatus(post, now) === filterStatus);
-        if (review) result = result.filter(post => needsReview(post, review));
-        if (series) result = result.filter(post => post.series === series);
+        if (review) result = result.filter(post => needsReview(post.editDraft ?? post, review));
+        if (series) result = result.filter(post => (post.editDraft ?? post).series === series);
 
         if (filterCategory !== 'all') {
             result = result.filter(post =>
-                matchingCategoryKeys?.has(normalizeCategoryKey(post.category ?? ''))
+                matchingCategoryKeys?.has(normalizeCategoryKey((post.editDraft ?? post).category ?? ''))
             );
         }
 
