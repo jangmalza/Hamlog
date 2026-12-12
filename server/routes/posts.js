@@ -1,4 +1,5 @@
 import express from 'express';
+import { getManagementPage, getManagementPost } from '../controllers/postManagement.js';
 import {
   getPosts,
   getPostBySlug,
@@ -25,6 +26,8 @@ import {
 const router = express.Router();
 
 router.get('/', attachOptionalUser, getPosts);
+router.get('/manage/list', authenticateToken, getManagementPage);
+router.get('/manage/item/:id', authenticateToken, getManagementPost);
 router.get('/trash/list', authenticateToken, getTrash);
 router.post('/:id/trash/restore', authenticateToken, requireTrustedOrigin, ...publicBodyParsers, restoreTrashedPost);
 router.delete('/:id/permanent', authenticateToken, requireTrustedOrigin, ...publicBodyParsers, permanentlyDeletePost);

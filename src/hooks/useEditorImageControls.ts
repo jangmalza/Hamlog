@@ -15,6 +15,7 @@ interface UseEditorImageControlsProps {
   editorRef: MutableRefObject<Editor | null>;
   documentKeyRef: MutableRefObject<number>;
   maxUploadMb: number;
+  onCancelledUpload?: (message: string) => void;
   uploadLocalImage: (file: File) => Promise<{ url: string; filename?: string }>;
 }
 
@@ -22,6 +23,7 @@ export const useEditorImageControls = ({
   editorRef,
   documentKeyRef,
   maxUploadMb,
+  onCancelledUpload,
   uploadLocalImage
 }: UseEditorImageControlsProps) => {
   const pendingUploads = useRef(0);
@@ -69,7 +71,9 @@ export const useEditorImageControls = ({
       const uploaded = await uploadLocalImage(file);
       if (!mountedRef.current || documentKeyRef.current !== uploadDocumentKey) {
         await cleanupCancelledUpload(uploaded);
-        throw new Error('업로드 중 편집 중인 글이 바뀌어 이미지를 삽입하지 않았습니다. 다시 시도해 주세요.');
+        const message = '업로드 중 편집 중인 글이 바뀌어 이미지를 삽입하지 않았습니다. 다시 시도해 주세요.';
+        if (!mountedRef.current) onCancelledUpload?.(message);
+        throw new Error(message);
       }
       return uploaded;
     } catch (error) {
@@ -82,7 +86,7 @@ export const useEditorImageControls = ({
       pendingUploads.current -= 1;
       if (mountedRef.current && !pendingUploads.current) setUploadingImage(false);
     }
-  }, [cleanupCancelledUpload, documentKeyRef, maxUploadMb, uploadLocalImage, validateImageFile]);
+  }, [cleanupCancelledUpload, documentKeyRef, maxUploadMb, uploadLocalImage, validateImageFile, onCancelledUpload]);
 
   const uploadImageToEditor = useCallback(
     async (file: File) => {

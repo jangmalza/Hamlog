@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
-import { mkdir, readFile, rm } from 'fs/promises';
+import { mkdir, readFile, rm, stat } from 'fs/promises';
 import path from 'path';
 import { dataDir, revisionsDir } from '../config/paths.js';
+import { toPostSummaries } from '../utils/postSummaries.js';
 import { writeFileAtomic, writeJsonAtomic } from '../utils/fsUtils.js';
 
 const MAX_REVISIONS_PER_POST = 25;
@@ -68,6 +69,31 @@ export async function readPostRevisionFile(postId) {
     }
 }
 
+// Only the current revision can be an active working copy. Cache its metadata
+// separately from the 25 potentially large snapshots. Atomic writes and restores
+// change the file signature, including when they occur outside this process.
+const headCache = new Map();
+export async function readRevisionHead(postId, summaryOnly = false) {
+    const file = getRevisionFilePath(postId);
+    if (!summaryOnly) return JSON.parse(await readPostRevisionFile(postId) ?? '[]')[0];
+    const info = await stat(file, { bigint: true }).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+    });
+    if (!info) {
+        headCache.delete(file);
+        return undefined;
+    }
+    const version = `${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+    const cached = headCache.get(file);
+    if (cached?.version === version) return cached.head;
+    const first = await readRevisionHead(postId);
+    const head = first?.snapshot && ['editing', 'discarded'].includes(first.event)
+        ? { ...first, snapshot: toPostSummaries([first.snapshot])[0] } : undefined;
+    if (headCache.size >= 5000) headCache.delete(headCache.keys().next().value);
+    headCache.set(file, { version, head });
+    return head;
+}
+
 export async function readPostRevisions(postId) {
     const raw = await readPostRevisionFile(postId);
     const parsed = raw === null ? [] : JSON.parse(raw);
@@ -96,5 +122,6 @@ export async function createPostRevision(post, event = 'updated') {
 }
 
 export async function deletePostRevisions(postId) {
+    headCache.delete(getRevisionFilePath(postId));
     await rm(getRevisionFilePath(postId), { force: true });
 }

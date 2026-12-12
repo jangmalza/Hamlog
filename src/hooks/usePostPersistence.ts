@@ -21,6 +21,7 @@ const returnToAdminLogin = () => {
     });
     const postId = current.get('post');
     if (postId) next.set('post', postId);
+    else next.set('new', '1');
     // The destination is always our admin route. Never accept a return URL or
     // redirect parameter from the page, even when a post ID resembles a URL.
     // The existing beforeunload/pagehide handlers flush browser recovery first.

@@ -78,7 +78,7 @@ export default function PostEditorCanvas({
       )}
 
       <div
-        className={`min-h-[560px] bg-[var(--surface)] ${previewMode ? 'hidden' : ''}`}
+        className={`grow flex-col bg-[var(--surface)] ${previewMode ? 'hidden' : 'flex'}`}
         aria-hidden={previewMode}
       >
         {children}
@@ -91,7 +91,7 @@ export default function PostEditorCanvas({
         >
           <EditorContent
             editor={editor}
-            className="mx-auto w-full max-w-[920px] border-none px-0 shadow-none outline-none ring-0 sm:px-3 lg:px-6 [&_.ProseMirror]:min-h-[420px] [&_.ProseMirror]:bg-[var(--surface)] [&_.ProseMirror]:px-0 [&_.ProseMirror]:py-5 [&_.ProseMirror]:shadow-none"
+            className="mx-auto flex w-full max-w-[920px] grow flex-col border-none px-0 shadow-none outline-none ring-0 sm:px-3 lg:px-6 [&_.ProseMirror]:grow [&_.ProseMirror]:bg-[var(--surface)] [&_.ProseMirror]:px-0 [&_.ProseMirror]:py-5 [&_.ProseMirror]:shadow-none"
           />
           <TableBubbleMenu editor={editor} enabled={!previewMode} />
           <ColumnBubbleMenu editor={editor} enabled={!previewMode} />

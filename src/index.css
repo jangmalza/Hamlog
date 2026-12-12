@@ -584,11 +584,6 @@ body::before {
     min-height: 5rem;
   }
 
-  .admin-compact .tiptap-editor {
-    min-height: max(520px, 50vh);
-    padding: 8px 0;
-  }
-
   .admin-compact .tiptap-editor h1 {
     margin-top: 1.5rem;
     margin-bottom: 0.75rem;
@@ -631,9 +626,9 @@ body::before {
 
 .tiptap-editor {
   display: block;
-  /* In admin, the editor is already inside a padded card.
-     Keep the canvas visually integrated and maximize usable writing area. */
-  min-height: max(640px, 60vh);
+  /* The writing column fills the viewport. Keep a usable input area even
+     when the toolbar, title or tags wrap on a short screen. */
+  min-height: 10rem;
   padding: 16px 0;
   border-radius: 0;
   background: transparent;

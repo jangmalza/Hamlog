@@ -8,7 +8,7 @@ const loginPasswords = Array.from(new Set([
 ].filter(Boolean))) as string[];
 
 async function openAdminEditor(page: Page) {
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   const titleInput = page.getByPlaceholder('제목을 입력하세요');
 
   if (await titleInput.isVisible().catch(() => false)) {
@@ -33,7 +33,7 @@ async function openAdminEditor(page: Page) {
     }
   }
 
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await expect(titleInput).toBeVisible();
 }
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { readPosts, writePosts } from '../models/postModel.js';
 import {
     buildPostRevision,
-    readPostRevisions, writePostRevisions, readPostRevisionFile
+    readPostRevisions, writePostRevisions, readRevisionHead
 } from '../models/revisionModel.js';
 import { savePostWithRevisions } from '../models/postSaveModel.js';
 import { createCategoryUnlocked } from './categoryService.js';
@@ -30,17 +30,21 @@ function editorPost(post, head) {
     return { ...post, updatedAt: head.savedAt, editDraft: head.snapshot };
 }
 
-async function withEditorCopy(post) {
+async function withEditorCopy(post, summaryOnly = false) {
     if (post.status === 'draft') return post;
-    const raw = await readPostRevisionFile(post.id);
-    return raw ? editorPost(post, JSON.parse(raw)[0]) : post;
+    const head = await readRevisionHead(post.id, true);
+    if (!summaryOnly && head?.event === 'editing') {
+        return editorPost(post, await readRevisionHead(post.id));
+    }
+    return editorPost(post, head);
 }
 
-async function editorPosts(posts) {
+async function editorPosts(posts, detailId) {
     // Bound simultaneous history reads. Each file may contain 25 full documents.
     const result = [];
     for (let offset = 0; offset < posts.length; offset += 8) {
-        result.push(...await Promise.all(posts.slice(offset, offset + 8).map(withEditorCopy)));
+        result.push(...await Promise.all(posts.slice(offset, offset + 8).map(post =>
+            withEditorCopy(post, detailId !== undefined && detailId !== post.id))));
     }
     return result;
 }
@@ -87,20 +91,26 @@ const toRevisionSummary = (revision) => ({
     scheduledAt: revision.snapshot?.scheduledAt || undefined
 });
 
-const readPostsAndViews = () => Promise.all([readPosts(), readPostViews()]);
+const readPostsAndViews = detailId => Promise.all([readPosts({ detailId }), readPostViews()]);
 
-const readPostsWithViews = async () => {
-    const [posts, views] = await readPostsAndViews();
+const readPostsWithViews = async detailId => {
+    const [posts, views] = await readPostsAndViews(detailId);
     return applyPostViews(posts, views);
 };
 
-export async function getAllPostsService(includeAll = false, summaryOnly = false) {
-    const posts = await readPostsWithViews();
+export async function getAllPostsService(includeAll = false, summaryOnly = false, detailId) {
+    const posts = await readPostsWithViews(detailId);
     const visiblePosts = includeAll ? posts.filter(post => !isPostTrashed(post)) : filterPublicPosts(posts);
     return {
         success: true,
-        data: summaryOnly ? toPostSummaries(visiblePosts) : includeAll ? await editorPosts(visiblePosts) : visiblePosts.map(withoutPostAliases)
+        data: summaryOnly ? toPostSummaries(visiblePosts) : includeAll ? await editorPosts(visiblePosts, detailId) : visiblePosts.map(withoutPostAliases)
     };
+}
+
+export async function getManagementPostService(id) {
+    const posts = await readPostsWithViews(id);
+    const post = posts.find(item => item.id === id && !isPostTrashed(item));
+    return post ? withEditorCopy(post) : null;
 }
 
 export async function getPostBySlugService(slug) {
@@ -370,15 +380,24 @@ export async function deletePostService(id, ifMatch) {
         }
         const deletedAt = nextPostTimestamp(current);
         // Keep it private even if an older server that does not know deletedAt is rolled back into service.
-        await writePosts(allPosts.map(post => post.id === id ? { ...post, status: 'draft', deletedAt, updatedAt: deletedAt } : post));
+        await writePosts(allPosts.map(post => post.id === id ? {
+            ...post, status: 'draft', deletedAt, updatedAt: deletedAt,
+            trashedEditVersion: current.editDraft ? current.updatedAt : undefined
+        } : post));
         return { success: true };
     });
 }
 
 export async function getTrashedPostsService() {
-    const posts = await readPostsWithViews();
-    return { success: true, data: toPostSummaries(posts.filter(isPostTrashed)
-        .sort((left, right) => Date.parse(right.deletedAt) - Date.parse(left.deletedAt))) };
+    const posts = await readPostsWithViews('');
+    const trash = toPostSummaries(posts.filter(isPostTrashed)
+        .sort((left, right) => Date.parse(right.deletedAt) - Date.parse(left.deletedAt)));
+    for (const post of trash) {
+        if (!post.trashedEditVersion || isPostDeletionPending(post)) continue;
+        const head = await readRevisionHead(post.id, true);
+        if (head?.event === 'editing' && head.savedAt === post.trashedEditVersion) post.editDraft = head.snapshot;
+    }
+    return { success: true, data: trash };
 }
 
 const checkTrashVersion = (post, rawData) => {
@@ -405,6 +424,21 @@ export async function restoreTrashedPostService(id, rawData = {}) {
         }
         // Never unexpectedly publish an old published/scheduled post on restore.
         const restored = { ...existing, status: 'draft', updatedAt: nextPostTimestamp(existing) };
+        if (rawData.source === 'editing') {
+            const head = await readRevisionHead(id);
+            if (!existing.trashedEditVersion || head?.event !== 'editing'
+                || head.savedAt !== existing.trashedEditVersion || head.snapshot?.id !== id) {
+                return { success: false, error: '수정 초안을 확인할 수 없습니다. 휴지통을 새로고침해 주세요.', code: 'edit_conflict' };
+            }
+            // Keep the original URL reservation and counters on either restore.
+            const { input } = buildRevisionRestoreInput(head.snapshot, existing);
+            const { data, error: reason } = normalizePostData({
+                ...input, slug: existing.slug, status: 'draft', scheduledAt: ''
+            }, existing);
+            if (reason) return { success: false, error: reason, code: 'validation_error' };
+            Object.assign(restored, data);
+        }
+        delete restored.trashedEditVersion;
         delete restored.deletedAt;
         delete restored.scheduledAt;
         await writePosts(posts.map(post => post.id === id ? restored : post));

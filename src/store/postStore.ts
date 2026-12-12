@@ -19,7 +19,9 @@ interface PostState {
   loadedMode: 'none' | 'summary' | 'full';
   // A single confirmed mutation verifies only its own document, not the list.
   fullPostIds: string[];
-  fetchPosts: (mode?: 'summary' | 'full') => Promise<void>;
+  loadedEditorId?: string;
+  invalidateEditorIndex: () => void;
+  fetchPosts: (mode?: 'summary' | 'full', editorId?: string) => Promise<void>;
   addPost: (post: PostInput) => Promise<Post>;
   updatePost: (id: string, post: UpdatePostInput) => Promise<Post>;
   deletePost: (id: string, expectedUpdatedAt: string) => Promise<void>;
@@ -37,6 +39,7 @@ const initialPosts = appBootstrapData?.posts ?? [];
 const hasBootstrapPosts = appBootstrapData !== null;
 
 export const usePostStore = create<PostState>((set, get) => {
+  let readSequence = 0;
   let contentGeneration = 0;
   let pendingWrites = 0;
   const beginWrite = () => {
@@ -58,27 +61,36 @@ export const usePostStore = create<PostState>((set, get) => {
   loadedMode: hasBootstrapPosts ? 'summary' : 'none',
   fullPostIds: [],
 
-  fetchPosts: async (mode = 'full') => {
-    if (get().loading) return;
+  invalidateEditorIndex: () => {
+    contentGeneration += 1;
+    set({ loadedMode: 'none', fullPostIds: [], loadedEditorId: undefined, fetchError: null, loading: pendingWrites > 0 });
+  },
+
+  fetchPosts: async (mode = 'full', editorId) => {
+    // A save for document A may still be waiting while navigation needs B.
+    // The generation check still invalidates a read if the save finishes first.
+    if (get().loading && !(editorId && pendingWrites > 0)) return;
     if (get().loadedMode === 'full' && mode === 'summary') return;
     const generation = contentGeneration;
+    const sequence = ++readSequence;
     set({ loading: true, error: null, fetchError: null });
     try {
-      const posts = await fetchPostsRequest(mode === 'summary');
+      const posts = await fetchPostsRequest(mode === 'summary', editorId);
       // A list requested before a save/delete/restore is not authoritative after
       // that mutation. It must not resurrect a deletion or erase a new post.
-      if (generation !== contentGeneration) return;
+      if (generation !== contentGeneration || sequence !== readSequence) return;
       set({
         posts,
-        loading: false,
+        loading: pendingWrites > 0,
         hasLoaded: true,
         loadedMode: mode,
-        fullPostIds: mode === 'full' ? posts.map(post => post.id) : []
+        loadedEditorId: editorId,
+        fullPostIds: mode === 'full' ? posts.filter(post => editorId === undefined || post.id === editorId).map(post => post.id) : []
       });
     } catch (error) {
-      if (generation !== contentGeneration) return;
+      if (generation !== contentGeneration || sequence !== readSequence) return;
       set({
-        loading: false,
+        loading: pendingWrites > 0,
         // A failed read does not verify list completeness. In particular, a
         // failed full read must not turn a public summary into an editor source.
         error: normalizeError(error, 'Failed to load posts.'),

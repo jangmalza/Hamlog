@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Minimize2, PanelsTopLeft, Plus, Maximize2 } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import type { PostRevision, PostStatus } from '../../../data/blogData';
@@ -105,7 +106,8 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
   onNewPost
 }) => {
   const [writingTools, setWritingTools] = useState(false);
-  const [selectedTool, setSelectedTool] = useState<PostTool | null>(null);
+  const [params] = useSearchParams();
+  const [selectedTool, setSelectedTool] = useState<PostTool | null>(() => params.get('history') === '1' ? 'revisions' : null);
   const sectionRef = useRef<HTMLDivElement>(null);
   const toolbarRowRef = useRef<HTMLDivElement>(null);
   const toolbarRegionRef = useRef<HTMLDivElement>(null);
@@ -209,11 +211,11 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
   const sideButtonClass = 'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] md:h-8';
 
   return (
-    <div ref={sectionRef} className="mx-auto min-w-0 max-w-none pb-[calc(var(--admin-post-action-offset)+1rem)]">
+    <div ref={sectionRef} className="flex min-h-[calc(100dvh-var(--admin-header-offset))] min-w-0 flex-col pb-[var(--admin-post-action-offset)]">
       <div
         ref={toolbarRowRef}
         data-editor-top-edge
-        className="sticky top-[var(--admin-header-offset)] z-30 border-b border-[color:var(--border)] bg-[var(--surface-overlay)] backdrop-blur"
+        className="sticky top-[var(--admin-header-offset)] z-30 shrink-0 border-b border-[color:var(--border)] bg-[var(--surface-overlay)] backdrop-blur"
       >
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-start gap-x-1 px-1 sm:px-3 lg:py-1">
           {onTogglePostList && (
@@ -303,8 +305,8 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
       {writingTools && editor && <WritingTools editor={editor} title={draft.title} activeId={activeId}
         setCover={cover => updateDraft({ cover })} onClose={() => setWritingTools(false)} />}
 
-      <div className={`mx-auto grid min-w-0 max-w-[1500px] gap-4 px-3 ${activeTool ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
-        <div className="min-w-0">
+      <div className={`mx-auto grid w-full min-w-0 max-w-[1500px] grow gap-4 px-3 ${activeTool ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+        <div className="flex min-w-0 flex-col">
           <PostEditorCanvas
             editor={editor}
             previewMode={previewMode}
@@ -351,7 +353,7 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
           </PostEditorCanvas>
 
           {!previewMode && (
-            <div className="mx-auto flex min-h-[54px] w-full max-w-[920px] items-end px-0 pb-7 pt-1 sm:px-3 lg:px-6">
+            <div className="mx-auto flex min-h-[54px] w-full max-w-[920px] shrink-0 items-center px-0 py-2 sm:px-3 lg:px-6">
               <div className="flex w-full flex-wrap items-center gap-2">
                 {draft.tags.map(tag => (
                   <button

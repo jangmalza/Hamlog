@@ -20,8 +20,9 @@ interface PostViewResponse {
   views: number;
 }
 
-export async function fetchPosts(summaryOnly = false): Promise<Post[]> {
-  const data = await requestJson<PostListResponse>(summaryOnly ? '/posts?summary=true' : '/posts');
+export async function fetchPosts(summaryOnly = false, editorId?: string): Promise<Post[]> {
+  const path = editorId === undefined ? '/posts' : '/posts?editor=' + encodeURIComponent(editorId);
+  const data = await requestJson<PostListResponse>(summaryOnly ? '/posts?summary=true' : path);
   return data.posts;
 }
 
@@ -60,10 +61,10 @@ export async function fetchTrashedPosts(signal?: AbortSignal): Promise<Post[]> {
   return data.posts;
 }
 
-export async function restoreTrashedPost(post: Post): Promise<Post> {
+export async function restoreTrashedPost(post: Post, source?: 'editing'): Promise<Post> {
   return requestJson<Post>(`/posts/${encodeURIComponent(post.id)}/trash/restore`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ expectedDeletedAt: post.deletedAt })
+    body: JSON.stringify({ expectedDeletedAt: post.deletedAt, source })
   });
 }
 

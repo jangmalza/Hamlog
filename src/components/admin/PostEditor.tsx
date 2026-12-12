@@ -53,6 +53,7 @@ interface PostEditorProps {
     post: Post | null;
     now: number;
     requestedPostId: string | null;
+    onCancelledUpload?: (message: string) => void;
     onSaveSuccess: (post: Post) => void;
     onDeleteSuccess: () => void;
     categoryTree: CategoryTreeResult;
@@ -69,6 +70,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
     post,
     now,
     requestedPostId,
+    onCancelledUpload,
     onSaveSuccess,
     onDeleteSuccess,
     categoryTree,
@@ -200,6 +202,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
         editorRef,
         documentKeyRef: editorDocumentKey,
         maxUploadMb: MAX_UPLOAD_MB,
+        onCancelledUpload,
         uploadLocalImage
     });
 

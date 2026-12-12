@@ -10,7 +10,6 @@ export interface StatusFilterOption {
 
 export interface ListOptions {
   now: number;
-  editorDirty: boolean;
   sort: PostSort;
   setSort: (sort: PostSort) => void;
   review: ReviewFilter | '';
@@ -35,6 +34,7 @@ export interface AdminSidebarProps {
   page: number;
   onPageChange: (page: number) => void;
   onNew: () => void;
+  onManage: () => void;
   onOpenTrash?: () => void;
   saving: boolean;
   onSelect: (post: Post) => void;
@@ -78,7 +78,6 @@ export interface SidebarListHeaderProps {
 
 export interface SidebarPostListProps {
   options: ListOptions;
-  categories: string[];
   loading: boolean;
   error: string | null;
   onReload: () => void;

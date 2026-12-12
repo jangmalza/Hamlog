@@ -11,7 +11,7 @@ const loginPasswords = Array.from(new Set([
 ]));
 
 async function login(page: Page) {
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   const title = page.getByPlaceholder('제목을 입력하세요');
   if (await title.isVisible().catch(() => false)) return;
   for (const password of loginPasswords) {
@@ -23,7 +23,7 @@ async function login(page: Page) {
     })).ok, password);
     if (loggedIn) break;
   }
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await expect(title).toBeVisible();
 }
 

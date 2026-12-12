@@ -45,7 +45,7 @@ async function mockPosts(page: Page, initial: ReturnType<typeof fixturePost>[]) 
 }
 
 async function openEditor(page: Page, post?: ReturnType<typeof fixturePost>) {
-  await page.goto(`/admin?section=posts${post ? `&post=${post.id}` : ''}`);
+  await page.goto(`/admin?section=posts${post ? `&post=${post.id}` : '&new=1'}`);
   await expect(page.getByPlaceholder('제목을 입력하세요')).toHaveValue(post?.title ?? '');
   await expect(page.locator('.ProseMirror')).toBeVisible();
   // Load normally, then pause well ahead of startup so timers are deterministic.

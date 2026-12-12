@@ -30,7 +30,7 @@ test('Access mode opens the editor without a password, routes writes through Acc
   });
 
   try {
-    await page.goto('/admin?section=posts');
+    await page.goto('/admin?section=posts&new=1');
     await expect(page.getByLabel('관리자 비밀번호', { exact: true })).toHaveCount(0);
     await page.getByPlaceholder('제목을 입력하세요').fill(title);
     await page.locator('.ProseMirror').fill('Access로 인증한 관리자의 저장 테스트입니다.');
@@ -58,7 +58,7 @@ test('expired Access authentication offers reauthentication without password fal
   });
   await page.route('**/api/auth/config', route => route.fulfill({ json: { mode: 'cloudflare-access' } }));
   await page.route('**/admin/api/auth/me', route => route.fulfill({ status: 401, json: { message: 'Access session expired' } }));
-  await page.goto('/admin?section=posts');
+  await page.goto('/admin?section=posts&new=1');
   await expect(page.getByRole('button', { name: 'Cloudflare Access로 다시 인증' })).toBeVisible();
   await expect(page.getByLabel('관리자 비밀번호', { exact: true })).toHaveCount(0);
   await expect(page.locator('.ProseMirror')).toHaveCount(0);
