@@ -96,16 +96,18 @@ function Library({ editor, close, setCover }: Action & { setCover: (url: string)
   </>;
 }
 
-export default function WritingTools({ editor, title, activeId, setCover, onClose }: {
-  editor: Editor; title: string; activeId: string | null; setCover: (url: string) => void; onClose: () => void;
+export default function WritingTools({ editor, title, activeId, setCover, onClose, resumedMarkdown }: {
+  resumedMarkdown?: string; editor: Editor; title: string; activeId: string | null; setCover: (url: string) => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [tool, setTool] = useState<Tool>();
+  const [tool, setTool] = useState<Tool | undefined>(resumedMarkdown === undefined ? undefined : '마크다운');
+  const [restoredSource, setRestoredSource] = useState(resumedMarkdown);
   const [markdownDirty, setMarkdownDirty] = useState(false);
   const leave = (next?: Tool) => {
     if (next === tool && next) return;
     if (markdownDirty && !window.confirm('본문에 적용하지 않은 마크다운 변경을 버릴까요?')) return;
     setMarkdownDirty(false);
+    setRestoredSource(undefined);
     if (next) setTool(next);
     else onClose();
   };
@@ -137,7 +139,7 @@ export default function WritingTools({ editor, title, activeId, setCover, onClos
       {tool === '블록 순서' && <BlockOrder {...action} />}
       {tool === '이미지 보관함' && <Library {...action} setCover={setCover} />}
       {tool === '내 글 연결' && <InternalLinks {...action} activeId={activeId} />}
-      {tool === '마크다운' && <Suspense fallback={<p>변환기를 불러오는 중입니다.</p>}><MarkdownPanel {...action} title={title} onDirty={setMarkdownDirty} /></Suspense>}
+      {tool === '마크다운' && <Suspense fallback={<p>변환기를 불러오는 중입니다.</p>}><MarkdownPanel {...action} restoredSource={restoredSource} title={title} onDirty={setMarkdownDirty} /></Suspense>}
       {tool === '글 템플릿' && <>
         <p className="tool-note">선택한 구성을 본문 끝에 추가합니다. 기존 내용은 유지됩니다.</p>
         {templates.map(([name, ...headings]) => <button key={name} className="tool-row" onClick={() => {

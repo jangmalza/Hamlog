@@ -10,7 +10,7 @@ import { formatDateTimeLocal, toIsoDateTime } from '../utils/adminDate';
 import { automaticSummary } from '../utils/editorText';
 import { formatSiteDate } from '../utils/siteTime';
 import { normalizeDraftCategory, DEFAULT_CATEGORY } from '../utils/category';
-import { isAuthenticationError } from '../api/client';
+import { isAuthenticationError, usesAccess } from '../api/client';
 import { parseAdminSection } from '../utils/adminSections';
 
 const returnToAdminLogin = () => {
@@ -216,7 +216,7 @@ export const usePostPersistence = ({
 
         } catch (error) {
             if (!isCurrentDocument()) return false;
-            if (isAuthenticationError(error)) {
+            if (!usesAccess() && isAuthenticationError(error)) {
                 returnToAdminLogin();
                 return false;
             }
@@ -272,7 +272,7 @@ export const usePostPersistence = ({
             onDeleteSuccess();
         } catch (error) {
             if (!isCurrentDocument()) return;
-            if (isAuthenticationError(error)) {
+            if (!usesAccess() && isAuthenticationError(error)) {
                 returnToAdminLogin();
                 return;
             }

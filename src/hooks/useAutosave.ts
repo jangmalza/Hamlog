@@ -392,7 +392,24 @@ export const useAutosave = ({
         }
     }, [getDraftBaseUpdatedAt, hasStorageConflict, setNotice]);
 
-    const handleRestoreAutosave = useCallback(() => {
+    // Access may expire before the one-second debounce fires. Confirm the
+    // actual bytes on disk, including the base version, before leaving the tab.
+    const preserveForAccess = useCallback((current: PostDraft) => {
+        const state = latest.current;
+        if (!isDraftDifferent(current, state.baseline)) return undefined;
+        if (state.key !== autosaveKey || initializedKey.current !== autosaveKey || blockedKeys.current.has(autosaveKey)) return false;
+        const job = { key: autosaveKey, draft: current, baselineSignature: state.baselineSignature, baseUpdatedAt: getDraftBaseUpdatedAt() };
+        pending.current = job;
+        persistPending(job);
+        const raw = readAutosave(autosaveKey);
+        if (!raw || blockedKeys.current.has(autosaveKey) || raw !== observed.current.get(autosaveKey)) return false;
+        const payload = parseAutosavePayload(raw);
+        if (!payload || payload.baseUpdatedAt !== job.baseUpdatedAt ||
+            isDraftDifferent(normalizeStoredDraft(payload.draft, state.baseline), current)) return false;
+        return payload.updatedAt;
+    }, [autosaveKey, getDraftBaseUpdatedAt, persistPending]);
+
+    const handleRestoreAutosave = useCallback((expectedTime?: string) => {
         const saved = readAutosave(autosaveKey);
         if (!saved) return;
 
@@ -402,6 +419,8 @@ export const useAutosave = ({
             return;
         }
 
+        if (expectedTime && (payload.updatedAt !== expectedTime || payload.baseUpdatedAt !== getDraftBaseUpdatedAt()
+            || observed.current.get(autosaveKey) !== saved)) return;
         const serverDraft = onLoadDraft();
         const restored = normalizeStoredDraft(payload.draft, serverDraft);
         // While the recovery choice is pending, local autosave is paused for this
@@ -411,6 +430,7 @@ export const useAutosave = ({
         const wouldLoseInput = current.key === autosaveKey
             && isDraftDifferent(current.draft, serverDraft)
             && isDraftDifferent(current.draft, restored);
+        if (expectedTime && wouldLoseInput) return;
         if (wouldLoseInput && !window.confirm(RESTORE_OVERWRITE_CONFIRM)) {
             setNotice('복구를 취소했습니다. 지금 입력한 내용은 편집기에 그대로 있습니다.');
             return;
@@ -421,8 +441,9 @@ export const useAutosave = ({
         restoreDraftBaseUpdatedAt(payload.baseUpdatedAt);
         setDraft(restored);
         setAutosaveUpdatedAt(null);
-        setNotice('임시 저장된 내용을 복구했습니다.');
-    }, [autosaveKey, onLoadDraft, restoreDraftBaseUpdatedAt, setDraft, setNotice]);
+        setNotice(expectedTime ? '재인증 후 편집 내용을 복구했습니다. 저장하려면 저장 버튼을 눌러 주세요.' : '임시 저장된 내용을 복구했습니다.');
+        return true;
+    }, [autosaveKey, getDraftBaseUpdatedAt, onLoadDraft, restoreDraftBaseUpdatedAt, setDraft, setNotice]);
 
     const discardAutosave = useCallback(() => {
         if (clearAutosave()) setNotice('임시 저장본을 삭제했습니다.');
@@ -437,6 +458,7 @@ export const useAutosave = ({
         browserSaveStatus,
         browserSavedAt,
         flushAutosave,
+        preserveForAccess,
         reconcileSavedDraft
     };
 };

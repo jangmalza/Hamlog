@@ -1,3 +1,5 @@
+import { ACCESS_EXPIRED } from './accessSession';
+
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
 export type AuthMode = 'password' | 'cloudflare-access';
@@ -17,8 +19,9 @@ const resolveRequest = (options?: RequestInit, publicEndpoint = false) => {
   // Ask Access for a 401 on expired AJAX sessions instead of a cross-origin login redirect.
   if (useAccess) headers.set('X-Requested-With', 'XMLHttpRequest');
   return {
+    useAccess,
     base: useAccess ? '/admin/api' : API_BASE_URL,
-    options: { ...options, headers, credentials: 'include' as const }
+    options: { ...options, ...(useAccess && { redirect: 'manual' as const }), headers, credentials: 'include' as const }
   };
 };
 
@@ -50,25 +53,28 @@ export const isAuthenticationError = (error: unknown) => (
   error instanceof ApiError && (error.status === 401 || error.status === 403)
 );
 
+export const usesAccess = () => authMode === 'cloudflare-access';
+
+const send = async (path: string, options?: RequestInit, publicEndpoint = false) => {
+  const request = resolveRequest(options, publicEndpoint);
+  const response = await fetch(`${request.base}${path}`, request.options);
+  if (request.useAccess && (response.status === 401 || response.type === 'opaqueredirect')) {
+    if (!options?.signal?.aborted) window.dispatchEvent(new Event(ACCESS_EXPIRED));
+    throw new ApiError(401, '관리자 인증이 만료되었습니다. 다시 인증한 뒤 요청을 확인해 주세요.');
+  }
+  if (!response.ok) await handleError(response);
+  return response;
+};
+
 export const requestJson = async <T>(
   path: string,
   options?: RequestInit,
   publicEndpoint = false
 ): Promise<T> => {
-  const request = resolveRequest(options, publicEndpoint);
-  const response = await fetch(`${request.base}${path}`, request.options);
-  if (!response.ok) {
-    await handleError(response);
-  }
+  const response = await send(path, options, publicEndpoint);
   return response.json() as Promise<T>;
 };
 
 export const requestVoid = async (path: string, options?: RequestInit): Promise<void> => {
-  const request = resolveRequest(options);
-  const response = await fetch(`${request.base}${path}`, request.options);
-  if (response.status === 204) return;
-  if (!response.ok) {
-    await handleError(response);
-    return;
-  }
+  await send(path, options);
 };
