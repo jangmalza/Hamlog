@@ -12,8 +12,8 @@ export const FeaturedSection = ({ posts }: FeaturedSectionProps) => {
     if (posts.length === 0) return null;
 
     const ranked = !wide || posts.length === 1;
-    const layout = ranked ? 'mt-3 divide-y divide-[color:var(--border)]'
-        : posts.length === 3 ? 'mt-5 grid grid-cols-3 gap-8' : 'mt-5 grid grid-cols-2 gap-8';
+    const layout = ranked ? 'mt-3 grid grid-cols-1 gap-2'
+        : posts.length === 3 ? 'mt-5 grid grid-cols-3 gap-5' : 'mt-5 grid grid-cols-2 gap-5';
     return (
         <section id="spotlight" aria-labelledby="popular-heading" className="mx-auto max-w-6xl px-4">
             <div className="border-b border-[color:var(--border-strong)] py-7 sm:py-10">
