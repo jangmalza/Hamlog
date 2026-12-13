@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { useTiptapEditor } from '../../hooks/useTiptapEditor';
 import PostEditorSection from './sections/PostEditorSection';
 import { useEditorImageControls } from '../../hooks/useEditorImageControls';
+import { isReauthenticating, protectInput, takeResume } from '../../api/accessSession';
 import { uploadLocalImage } from '../../api/uploadApi';
 import type { Post } from '../../data/blogData';
 import type { CategoryTreeResult } from '../../utils/categoryTree';
@@ -105,6 +106,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
         handleTagBlur
     } = usePostForm(post);
 
+    const [resumedMarkdown, setResumedMarkdown] = useState<string>();
     const [notice, setNotice] = useState('');
     const [previewMode, setPreviewMode] = useState(false);
     const publishBaseline = useRef<ReturnType<typeof toDraft> | null>(null);
@@ -135,6 +137,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
     // 2. Auto-save Logic (extracted)
     const {
         handleRestoreAutosave,
+        preserveForAccess,
         discardAutosave,
         hasRestorableDraft,
         autosaveUpdatedAt,
@@ -150,6 +153,40 @@ const PostEditor: React.FC<PostEditorProps> = ({
         getDraftBaseUpdatedAt,
         restoreDraftBaseUpdatedAt
     });
+
+    const recoveryKey = `hamlog_draft_${activeId || 'new'}`;
+    useEffect(() => protectInput(record => {
+        const savedAt = preserveForAccess(getCurrentDraft());
+        if (savedAt === false) return false;
+        record.post = { key: recoveryKey, savedAt, tag: tagInput, base: getDraftBaseUpdatedAt() };
+        if (publishDialogOpen && publishBaseline.current) {
+            const { contentJson, contentHtml, ...before } = publishBaseline.current;
+            void contentJson;
+            void contentHtml;
+            record.publish = { status: publishStatus, before };
+        }
+        return true;
+    }), [preserveForAccess, getCurrentDraft, getDraftBaseUpdatedAt, recoveryKey, tagInput, publishDialogOpen, publishStatus]);
+
+    useEffect(() => {
+        // Let the normal recovery reader establish ownership of the local copy first.
+        const timer = window.setTimeout(() => {
+            const resume = takeResume(recoveryKey);
+            if (!resume?.post) return;
+            const { savedAt, tag, base } = resume.post;
+            if (typeof resume.markdown === 'string') setResumedMarkdown(resume.markdown);
+            if (base !== getDraftBaseUpdatedAt() || (savedAt && !handleRestoreAutosave(savedAt))) return;
+            if (tag) setTagInput(current => current || tag);
+            if (resume.publish) {
+                const { contentJson, contentHtml } = getCurrentDraft();
+                publishBaseline.current = { ...resume.publish.before, contentHtml, contentJson };
+                setPublishStatus(resume.publish.status);
+                setPublishError('재인증을 마쳤습니다. 설정을 확인한 뒤 다시 저장해 주세요.');
+                setPublishDialogOpen(true);
+            }
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [recoveryKey, handleRestoreAutosave, setTagInput, getDraftBaseUpdatedAt, getCurrentDraft]);
 
     const {
         revisions,
@@ -294,6 +331,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
         if (!isDirty) return;
 
         const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+            if (isReauthenticating()) return;
             event.preventDefault();
             event.returnValue = '';
         };
@@ -430,6 +468,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
         editorHandlers: {
             onTitleChange: handleTitleChange,
             onSave: handleSave,
+            onMarkdownClosed: () => setResumedMarkdown(undefined),
             onDelete: () => void handleDelete(),
             onDiscardEdit: post?.editDraft ? () => void discardEdit() : undefined,
             onPublish: openPublishDialog,
@@ -465,17 +504,18 @@ const PostEditor: React.FC<PostEditorProps> = ({
             isDirty,
             revisionsLoading,
             restoringRevisionId,
-            onNoticeClick: hasRestorableDraft && isRecoveryPromptNotice(notice) ? handleRestoreAutosave : undefined,
+            onNoticeClick: hasRestorableDraft && isRecoveryPromptNotice(notice) ? () => handleRestoreAutosave() : undefined,
             hasRestorableDraft,
             autosaveUpdatedAt,
             browserSaveStatus,
             browserSavedAt,
             serverSavedAt: post?.updatedAt || null,
-            onRestoreAutosave: handleRestoreAutosave,
+            onRestoreAutosave: () => handleRestoreAutosave(),
             onDiscardAutosave: discardAutosave
         },
         data: {
             draft,
+            resumedMarkdown,
             categoryTree,
             revisions,
             contentStats,

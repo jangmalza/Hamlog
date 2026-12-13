@@ -1,17 +1,26 @@
+import { isReauthenticating, protectInput } from '../../../api/accessSession';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import { closeHistory } from '@tiptap/pm/history';
 import { exportMarkdown, importMarkdown } from '../../../editor/utils/articleMarkdown';
 
-export default function MarkdownPanel({ editor, title, close, onDirty }: { editor: Editor; title: string; close: () => void; onDirty: (dirty: boolean) => void }) {
+export default function MarkdownPanel({ editor, title, close, onDirty, restoredSource }: { restoredSource?: string; editor: Editor; title: string; close: () => void; onDirty: (dirty: boolean) => void }) {
   const [original] = useState(() => editor.state.doc);
   const [initial] = useState(() => exportMarkdown(editor.getHTML()));
-  const [source, setSource] = useState(initial);
+  const [source, setSource] = useState(restoredSource ?? initial);
+  useEffect(() => protectInput(record => {
+    if (source !== initial) record.markdown = source;
+    return true;
+  }), [source, initial]);
   useEffect(() => {
     onDirty(source !== initial);
     if (source === initial) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (isReauthenticating()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [source, initial, onDirty]);

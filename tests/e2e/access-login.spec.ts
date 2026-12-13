@@ -72,3 +72,78 @@ test('unavailable auth configuration does not expose a password fallback', async
   await expect(page.getByRole('button', { name: '다시 시도', exact: true })).toBeVisible();
   await expect(page.getByLabel('관리자 비밀번호', { exact: true })).toHaveCount(0);
 });
+
+for (const scenario of ['resume', 'changed', 'quota', 'publish'] as const) {
+  test(`Access expiry while editing preserves input without replaying a write (${scenario})`, async ({ page }) => {
+    let writes = 0;
+    let checks = 0;
+    const post = {
+      id: 'access-recovery', slug: 'access-recovery', title: '서버 제목', category: '테스트',
+      status: 'draft', publishedAt: '2026-09-10', updatedAt: '2026-09-10T02:00:00Z',
+      contentHtml: '<p>서버 본문</p>', tags: [], summary: ''
+    };
+    await page.route('**/api/auth/config', route => route.fulfill({ json: { mode: 'cloudflare-access' } }));
+    await page.route('**/admin/api/**', async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/auth/me')) {
+        checks++;
+        return route.fulfill({ json: { user: { role: 'admin', sub: 'same-author' } } });
+      }
+      if (request.method() !== 'GET') {
+        writes++;
+        if (scenario === 'changed') {
+          post.updatedAt = '2026-09-11T02:00:00Z';
+          post.title = '다른 탭의 수정';
+        }
+        return route.fulfill({ status: 401, json: { message: '인증 만료' } });
+      }
+      if (path.endsWith('/categories')) return route.fulfill({ json: { categories: [] } });
+      if (path.endsWith('/revisions')) return route.fulfill({ json: [] });
+      return route.fulfill({ json: { posts: [post], total: 1 } });
+    });
+    await page.goto('/admin?section=posts&post=access-recovery&returnTo=https://example.invalid');
+    const title = page.getByLabel('글 제목', { exact: true });
+    const body = page.getByLabel('글 본문', { exact: true });
+    await expect(title).toHaveValue('서버 제목');
+    if (scenario === 'quota') await page.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key.startsWith('hamlog_draft_')) throw new DOMException('full', 'QuotaExceededError');
+        return set.call(this, key, value);
+      };
+    });
+    await title.fill('인증 전 편집한 제목');
+    await body.fill('유지할 본문');
+    if (scenario === 'publish') {
+      await page.getByTestId('post-publish-button').click();
+      const sheet = page.getByRole('dialog', { name: '발행 설정' });
+      await sheet.getByRole('radio', { name: '공개', exact: true }).check();
+      await sheet.getByLabel('글 목록 요약').fill('유지할 요약');
+      await sheet.getByRole('button', { name: '공개 발행' }).click();
+      await expect(sheet.getByRole('alert')).toContainText('재인증을 마쳤습니다');
+      await expect(sheet.getByRole('radio', { name: '공개', exact: true })).toBeChecked();
+      await expect(sheet.getByLabel('글 목록 요약')).toHaveValue('유지할 요약');
+      await sheet.getByRole('button', { name: '취소' }).click();
+      await expect(page.locator('#editor-summary')).toHaveValue('');
+    } else {
+      await body.press('Control+s');
+    }
+    if (scenario === 'quota') {
+      await expect(page.getByText(/이동을 멈췄습니다/)).toBeVisible();
+      expect(checks).toBe(1);
+    } else {
+      await expect.poll(() => checks).toBe(2);
+      await expect(page).toHaveURL(/\/admin\?section=posts&post=access-recovery$/);
+    }
+    if (scenario === 'changed') {
+      await expect(title).toHaveValue('다른 탭의 수정');
+      await expect(page.getByRole('button', { name: '복구', exact: true })).toBeVisible();
+    } else {
+      await expect(title).toHaveValue('인증 전 편집한 제목');
+      await expect(body).toHaveText('유지할 본문');
+    }
+    expect(writes).toBe(1);
+    await expect(page.getByLabel('관리자 비밀번호')).toHaveCount(0);
+  });
+}

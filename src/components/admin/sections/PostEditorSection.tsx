@@ -19,6 +19,7 @@ import { useEditorToc } from '../../../hooks/useEditorToc';
 import type { BrowserSaveStatus } from '../../../hooks/useAutosave';
 
 export interface EditorHandlers {
+  onMarkdownClosed: () => void;
   onTitleChange: (value: string) => void;
   onSave: (message?: string, statusOverride?: PostStatus) => Promise<boolean>;
   onDelete: () => void;
@@ -70,6 +71,7 @@ export interface UIState {
 }
 
 export interface EditorData {
+  resumedMarkdown?: string;
   draft: PostDraft;
   categoryTree: CategoryTreeResult;
   revisions: PostRevision[];
@@ -302,8 +304,9 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
         </div>
       </div>
 
-      {writingTools && editor && <WritingTools editor={editor} title={draft.title} activeId={activeId}
-        setCover={cover => updateDraft({ cover })} onClose={() => setWritingTools(false)} />}
+      {(writingTools || data.resumedMarkdown !== undefined) && editor && <WritingTools editor={editor} title={draft.title} activeId={activeId}
+        resumedMarkdown={data.resumedMarkdown}
+        setCover={cover => updateDraft({ cover })} onClose={() => { setWritingTools(false); editorHandlers.onMarkdownClosed(); }} />}
 
       <div className={`mx-auto grid w-full min-w-0 max-w-[1500px] grow gap-4 px-3 ${activeTool ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
         <div className="flex min-w-0 flex-col">

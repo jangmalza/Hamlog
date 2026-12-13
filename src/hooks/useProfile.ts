@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react';
+import { protectInput } from '../api/accessSession';
 import { ApiError, isAuthenticationError } from '../api/client';
 import { fetchAdminProfile, PROFILE_SIGNED_OUT_MESSAGE, updateProfile } from '../api/profileApi';
 import { siteMeta, type SiteMeta } from '../data/blogData';
@@ -241,7 +242,15 @@ export const useProfile = () => {
     if (written !== null) cacheWrittenRef.current = written;
   }, []);
 
-  // Whether the browser copy is still what this page last wrote there.
+  // Never leave if recent input was not persisted or another tab owns the copy.
+  useEffect(() => protectInput(() => {
+    const current = profileDraftRef.current;
+    const base = savedProfileRef.current;
+    if (!current || !base || sameProfile(current, base)) return true;
+    const cached = readCachedProfileDraft();
+    return Boolean(cached && sameProfile(cached.draft, current) && sameProfile(cached.base, base));
+  }), []);
+
   const holdsCache = () => readCachedProfileText() === cacheWrittenRef.current;
 
   // Keep request completions and repeated same-turn actions in sync with the

@@ -3,6 +3,7 @@ import { configureSiteTimeZone } from '../utils/siteTime';
 
 export interface User {
     role: string;
+    sub?: string;
 }
 
 export interface AuthResponse {
@@ -37,5 +38,5 @@ export const getAuthConfig = async (): Promise<{ mode: AuthMode; timeZone?: stri
 };
 
 export const getMe = async (): Promise<{ user: User }> => {
-    return requestJson<{ user: User }>('/auth/me');
+    return requestJson<{ user: User }>('/auth/me', { cache: 'no-store' });
 };

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as authApi from '../api/authApi';
-import LoadingSpinner from '../components/LoadingSpinner';
+import { ACCESS_EXPIRED, accessConfirmed, isReauthenticating, reauthenticate } from '../api/accessSession';
 import ThemeSelect from '../components/ThemeSelect';
 import { ApiError, type AuthMode } from '../api/client';
 
@@ -17,11 +17,16 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isAuthed, setIsAuthed] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [showProgress, setShowProgress] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [password, setPassword] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
 
+  const [recoveryError, setRecoveryError] = useState('');
+  const renew = useCallback((manual = false) => {
+    setRecoveryError(reauthenticate(manual));
+  }, []);
   const authReason = searchParams.get('auth');
 
   const confirmSession = useCallback(async (retryDelays: number[] = [0]) => {
@@ -43,26 +48,64 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
     return false;
   }, []);
 
-  const checkAuth = useCallback(async () => {
-    try {
-      const config = await authApi.getAuthConfig();
-      setAuthMode(config.mode);
-      const confirmed = await confirmSession();
-      if (!confirmed && config.mode === 'cloudflare-access') {
-        setError('Cloudflare Access 인증을 확인하지 못했습니다. 다시 인증해주세요. 문제가 계속되면 관리자 경로 보호 설정을 확인해주세요.');
+  useEffect(() => {
+    let active = true;
+    const expired = () => renew();
+    window.addEventListener(ACCESS_EXPIRED, expired);
+    const check = async () => {
+      try {
+        const config = await authApi.getAuthConfig();
+        if (!active) return;
+        setAuthMode(config.mode);
+        if (config.mode === 'password') {
+          await confirmSession();
+          return;
+        }
+        const { user } = await authApi.getMe();
+        if (!active) return;
+        if (user?.role !== 'admin') throw new Error('관리자 인증이 필요합니다.');
+        accessConfirmed(user.sub);
+        setIsAuthed(true);
+      } catch {
+        if (active) setError('인증 상태를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+      } finally {
+        if (active && !isReauthenticating()) setIsLoading(false);
       }
-    } catch {
-      setIsAuthed(false);
-      setAuthMode(null);
-      setError('관리자 인증 설정을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [confirmSession]);
+    };
+    const progress = window.setTimeout(() => { if (active) setShowProgress(true); }, 800);
+    void check().finally(() => window.clearTimeout(progress));
+    return () => {
+      window.clearTimeout(progress);
+      active = false;
+      window.removeEventListener(ACCESS_EXPIRED, expired);
+    };
+  }, [confirmSession, renew]);
 
   useEffect(() => {
-    void checkAuth();
-  }, [checkAuth]);
+    if (!isAuthed || authMode !== 'cloudflare-access') return;
+    let pending = false;
+    const verify = async () => {
+      if (pending || document.hidden || isReauthenticating()) return;
+      pending = true;
+      try {
+        await authApi.getMe();
+        setRecoveryError('');
+      } catch {
+        // The API client reports expired sessions. Network failures alone
+        // must never navigate away from an open editor.
+      } finally {
+        pending = false;
+      }
+    };
+    const timer = window.setInterval(verify, 60_000);
+    document.addEventListener('visibilitychange', verify);
+    window.addEventListener('focus', verify);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', verify);
+      window.removeEventListener('focus', verify);
+    };
+  }, [isAuthed, authMode]);
 
   useEffect(() => {
     if (isAuthed || authReason !== 'required') return;
@@ -105,17 +148,18 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-4 text-[var(--text)]">
-        <div className="w-full max-w-sm">
-          <LoadingSpinner message="관리자 인증 확인 중..." />
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <p role="status" className={showProgress
+    ? 'grid min-h-screen place-items-center text-sm text-[var(--text-muted)]'
+    : 'sr-only'}>관리자 인증 확인 중…</p>;
 
-  if (isAuthed) return <>{children}</>;
+  if (isAuthed) return <>
+    {recoveryError && <div role="alert" className="fixed inset-x-0 top-0 z-[120] flex flex-wrap items-center justify-center gap-3 border-b border-[color:var(--border)] bg-[var(--surface)] p-3 text-sm text-[var(--text)]">
+      <span>{recoveryError}</span>
+      <a href="/admin" target="_blank" rel="noopener noreferrer" className="underline">새 탭에서 인증</a>
+      <button type="button" onClick={() => renew(true)} className="underline">다시 시도</button>
+    </div>}
+    {children}
+  </>;
 
   if (authMode !== 'password') {
     return (
@@ -125,7 +169,7 @@ const AdminGuard: React.FC<AdminGuardProps> = ({ children }) => {
             <h1 className="font-display text-xl font-semibold">{authMode ? 'Cloudflare Access 인증' : '인증 설정 확인'}</h1>
             <ThemeSelect />
           </div>
-          <p role="alert" className="mt-4 text-sm leading-relaxed text-[var(--text-muted)]">{error}</p>
+          <p role="alert" className="mt-4 text-sm leading-relaxed text-[var(--text-muted)]">{recoveryError || error}</p>
           <button type="button" onClick={() => window.location.reload()}
             className="mt-6 w-full rounded-lg bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--on-accent)]">
             {authMode ? 'Cloudflare Access로 다시 인증' : '다시 시도'}
