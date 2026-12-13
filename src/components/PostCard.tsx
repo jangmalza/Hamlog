@@ -113,6 +113,8 @@ const PostImage: React.FC<PostImageProps> = ({ post, variant, eager = false, pri
   );
 };
 
+const popularCardClass = 'rounded-[8px] border border-[#dedcd4] bg-[var(--surface)] transition-[border-color,box-shadow] hover:border-[color:var(--accent)] hover:shadow-sm focus-visible:border-[color:var(--accent)] motion-reduce:transition-none dark:border-[color:var(--border)]';
+
 // Main Component
 const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 0, searchQuery, searchExcerpt, returnTo }) => {
   // Cards that replace the server-rendered page are already on screen; animating them
@@ -125,7 +127,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
   if (variant === 'ranked') {
     return (
       <Link to={`/posts/${post.slug}`}
-        className="group flex min-h-12 items-center gap-3 py-2 focus-visible:outline-[var(--accent)]">
+        className={`group flex min-h-12 items-center gap-3 px-3 py-2 focus-visible:outline-[var(--accent)] ${popularCardClass}`}>
         <span aria-hidden="true" className="w-5 shrink-0 text-center font-display font-bold tabular-nums text-[var(--accent-strong)]">{index + 1}</span>
         <h3 className="line-clamp-2 min-w-0 font-display text-base font-bold leading-snug [overflow-wrap:anywhere] group-hover:text-[var(--accent-strong)]">
           {post.title}
@@ -136,7 +138,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
   }
 
   const containerClass = isFeatured
-    ? `group flex h-full min-w-0 flex-col gap-2.5 [overflow-wrap:anywhere] ${entranceClass}`
+    ? `group flex h-full min-w-0 flex-col gap-2.5 p-[20px] [overflow-wrap:anywhere] ${popularCardClass} ${entranceClass}`
     : `group flex flex-col gap-2.5 border-b border-[color:var(--border)] py-5 ${entranceClass}`;
 
   return (
