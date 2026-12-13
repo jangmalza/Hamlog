@@ -1000,7 +1000,7 @@ test('a delayed saved table shows its menu only after focus and keeps keyboard m
       return response.json() as Promise<{ id: string }>;
     }, uniqueId);
     postId = created.id;
-    await page.route('**/api/posts', async route => {
+    await page.route(url => url.pathname === '/api/posts' && url.searchParams.get('editor') === postId, async route => {
       if (route.request().method() !== 'GET') return route.fallback();
       const response = await route.fetch();
       await gate;
