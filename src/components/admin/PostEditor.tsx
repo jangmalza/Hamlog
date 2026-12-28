@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
+import { useWritingPosition } from '../../hooks/useWritingPosition';
 import { useTiptapEditor } from '../../hooks/useTiptapEditor';
 import PostEditorSection from './sections/PostEditorSection';
 import { useEditorImageControls } from '../../hooks/useEditorImageControls';
@@ -389,6 +390,8 @@ const PostEditor: React.FC<PostEditorProps> = ({
         }
     }, [editor, activeId, draft.contentHtml, draft.contentJson]);
 
+    useWritingPosition(editor, activeId, previewMode || hasRestorableDraft || publishDialogOpen);
+
     const { contentHtml, contentJson } = draft;
     const contentStats = useMemo(() => articleStats({ contentJson, contentHtml }), [contentJson, contentHtml]);
     const suggestedSummary = useMemo(() => automaticSummary({ contentJson, contentHtml }), [contentJson, contentHtml]);
@@ -417,29 +420,36 @@ const PostEditor: React.FC<PostEditorProps> = ({
             setNotice('이미지 업로드가 끝난 뒤 발행 설정을 열어 주세요.');
             return;
         }
+        // Keyboard shortcuts do not cause the blur that normally commits a tag.
+        handleTagBlur();
         publishBaseline.current = getCurrentDraft();
         setPublishStatus(draft.status);
         setPublishError('');
         setPublishDialogOpen(true);
-    }, [cancelPendingPreview, draft.status, editor, hasRestorableDraft, getCurrentDraft, pendingUploads]);
+    }, [cancelPendingPreview, draft.status, editor, hasRestorableDraft, getCurrentDraft, pendingUploads, handleTagBlur]);
 
-    const closePublishDialog = useCallback(() => {
+    const closePublishDialog = useCallback((implicit = false) => {
         if (savingRef.current || pendingUploads.current) return;
         const before = publishBaseline.current;
         if (before) {
             // Roll back sheet fields only. Keep body changes from the editor.
             const current = getCurrentDraft();
-            setDraft({ ...before, title: current.title, contentJson: current.contentJson, contentHtml: current.contentHtml });
+            const rollback = { ...before, title: current.title, contentJson: current.contentJson, contentHtml: current.contentHtml };
+            if (implicit && (tagInput.trim() || publishStatus !== before.status ||
+                serializeDraftForDirtyCheck(current) !== serializeDraftForDirtyCheck(rollback)) &&
+                !window.confirm('발행 설정에서 변경한 내용을 버리고 닫을까요?')) return;
+            setDraft(rollback);
             setTagInput('');
             setNotice('');
         }
         publishBaseline.current = null;
         setPublishDialogOpen(false);
-    }, [getCurrentDraft, pendingUploads, savingRef, setDraft, setTagInput]);
+    }, [getCurrentDraft, pendingUploads, savingRef, setDraft, setTagInput, publishStatus, tagInput]);
 
     const confirmPublishDialog = useCallback(async () => {
         if (savingRef.current) return;
         setPublishError('');
+        handleTagBlur();
         const saved = await handleSave(
             publishStatus === 'published'
                 ? '발행되었습니다.'
@@ -453,12 +463,17 @@ const PostEditor: React.FC<PostEditorProps> = ({
             publishBaseline.current = null;
             setPublishDialogOpen(false);
         }
-    }, [handleSave, publishStatus, savingRef]);
+    }, [handleSave, handleTagBlur, publishStatus, savingRef]);
+
+    const saveWithTags = useCallback((message?: string) => {
+        handleTagBlur();
+        return handleSave(message);
+    }, [handleSave, handleTagBlur]);
 
     usePostEditorShortcuts({
-        onSaveDraft: () => { void handleSave('초안으로 저장되었습니다.'); },
+        onSaveDraft: () => { void saveWithTags('초안으로 저장되었습니다.'); },
         onSave: () => {
-            void handleSave('수동 저장되었습니다.');
+            void saveWithTags('수동 저장되었습니다.');
         },
         onPublish: openPublishDialog,
         onTogglePreview: togglePreviewMode
@@ -467,7 +482,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
     const groupedProps = {
         editorHandlers: {
             onTitleChange: handleTitleChange,
-            onSave: handleSave,
+            onSave: saveWithTags,
             onMarkdownClosed: () => setResumedMarkdown(undefined),
             onDelete: () => void handleDelete(),
             onDiscardEdit: post?.editDraft ? () => void discardEdit() : undefined,
@@ -557,6 +572,7 @@ const PostEditor: React.FC<PostEditorProps> = ({
                 onUpdateDraft={updateDraft}
                 onClose={closePublishDialog}
                 onKeepDraft={() => {
+                    handleTagBlur();
                     publishBaseline.current = null;
                     setPublishDialogOpen(false);
                     setNotice('편집기에만 적용했습니다. 서버에는 아직 저장하지 않았습니다.');

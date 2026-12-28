@@ -6,6 +6,7 @@ import ThemeSelect from '../ThemeSelect';
 import type { AdminSection } from '../../types/admin';
 
 interface AdminHeaderProps {
+  compact?: boolean;
   activeSection: AdminSection;
   sections: Array<{ key: AdminSection; label: string }>;
   logoutError: string;
@@ -16,6 +17,7 @@ interface AdminHeaderProps {
 }
 
 const AdminHeader: React.FC<AdminHeaderProps> = ({
+  compact,
   activeSection,
   sections,
   logoutError,
@@ -24,6 +26,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
   onLogout,
   onBeforeNavigateHome
 }) => {
+  const [expanded, setExpanded] = React.useState(false);
   const headerRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
@@ -47,7 +50,15 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
 
   return (
     <header ref={headerRef} className="sticky top-0 z-40 border-b border-[color:var(--border)] bg-[var(--surface-overlay)] backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1700px] flex-col items-stretch gap-1 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      {compact && (
+        <button type="button" aria-expanded={expanded} aria-controls="admin-header-menu"
+          onClick={() => setExpanded(value => !value)}
+          className="flex min-h-9 w-full items-center justify-between px-4 text-xs sm:hidden">
+          <span className="font-bold">글 편집</span>
+          <span>{expanded ? '관리 메뉴 접기' : '관리 메뉴 열기'}</span>
+        </button>
+      )}
+      <div id="admin-header-menu" className={`mx-auto ${compact && !expanded ? 'hidden sm:flex' : 'flex'} max-w-[1700px] flex-col items-stretch gap-1 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between`}>
         {logoutError && (
           <p className="sr-only" role="alert">{logoutError}</p>
         )}
@@ -57,7 +68,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
           onChange={onSectionChange}
         />
         <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2">
-          <ThemeSelect />
+          <ThemeSelect textOnly={compact} />
           <button
             onClick={onLogout}
             aria-label={isLoggingOut ? '로그아웃 중...' : '로그아웃'}

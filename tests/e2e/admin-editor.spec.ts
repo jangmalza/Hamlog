@@ -302,6 +302,7 @@ test('admin editor toolbar is grouped and accessible', async ({ page }) => {
   await page.getByTestId('post-publish-button').click();
   const publishSheet = page.getByRole('dialog', { name: '발행 설정' });
   await expect(publishSheet.getByPlaceholder('검색 결과 제목')).toHaveCount(0);
+  await publishSheet.getByText('고급 설정', { exact: true }).click();
   await publishSheet.getByRole('button', { name: /^검색 노출/ }).click();
   await expect(publishSheet.getByPlaceholder('검색 결과 제목')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -1284,6 +1285,7 @@ test('publish errors stay in the dialog and retry keeps the entered values', asy
     await page.getByTestId('post-publish-button').click();
     const dialog = page.getByRole('dialog', { name: '발행 설정' });
     const visibility = dialog.getByRole('radio', { name: '공개', exact: true });
+    await dialog.getByText('고급 설정', { exact: true }).click();
     const slugInput = dialog.getByRole('textbox', { name: '글 URL' });
     const summaryInput = dialog.getByPlaceholder('목록과 검색 결과에서 글의 핵심을 설명하는 구체적인 1~2문장');
     const tags = dialog.getByPlaceholder('#태그입력');
@@ -1386,6 +1388,7 @@ test('publish dialog reports a duplicate post URL before saving', async ({ page 
     await page.getByTestId('post-publish-button').click();
 
     const dialog = page.getByRole('dialog', { name: '발행 설정' });
+    await dialog.getByText('고급 설정', { exact: true }).click();
     await dialog.getByRole('textbox', { name: '글 URL' }).fill(existingSlug);
 
     const requiredFields = dialog.locator('[data-quality-id="required-fields"]');
@@ -1541,9 +1544,11 @@ test('admin can publish a simple post and view it publicly', async ({ page }) =>
   await page.getByTestId('post-publish-button').click();
   const publishDialog = page.getByRole('dialog', { name: '발행 설정' });
   await expect(publishDialog).toBeVisible();
+  await publishDialog.getByText('고급 설정', { exact: true }).click();
   await publishDialog.getByRole('button', { name: /^검색 노출/ }).click();
   await publishDialog.getByPlaceholder('검색 결과 제목').fill(seoTitle);
   await publishDialog.locator('input[type="radio"]').first().check();
+  await publishDialog.getByRole('button', { name: '완료 항목 보기' }).click();
   await expect(publishDialog.locator('[data-quality-id="seo-description"]'))
     .toContainText('완료');
   await expect(publishDialog.locator('#publish-summary-guidance')).toContainText(body);

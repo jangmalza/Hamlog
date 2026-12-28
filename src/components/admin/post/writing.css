@@ -1,0 +1,72 @@
+.writing-workspace {
+  --font-body: var(--font-suit);
+  --font-display: var(--font-suit);
+  --font-ui: var(--font-suit);
+  font-family: var(--font-ui);
+}
+
+:root[data-theme='dark'] .writing-workspace {
+  --accent: #dedede;
+  --accent-strong: #f2f2f2;
+  --accent-soft: rgb(255 255 255 / 13%);
+}
+
+.writing-workspace .editor-summary-panel {
+  border-bottom: 1px solid var(--border);
+}
+
+.editor-summary-panel:not([open]) .summary-close,
+.editor-summary-panel[open] .summary-open { display: none; }
+.editor-summary-panel summary:hover { color: var(--accent-strong); }
+
+.editor-tags button {
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.writing-workspace .editor-tags input {
+  min-height: 36px;
+}
+
+.publish-fields > section > h3 {
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.publish-fields > section > div,
+.publish-fields > details > div {
+  padding-block: 10px;
+}
+
+.publish-advanced {
+  border-block: 1px solid var(--border);
+  margin-top: 6px;
+}
+
+.publish-advanced summary::after {
+  content: '펼치기';
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.publish-advanced[open] summary::after { content: '접기'; }
+.publish-fields :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.publish-sheet [data-quality-id] { overflow-wrap: anywhere; }
+
+@media (max-width: 639px) {
+  .writing-workspace .publish-sheet {
+    max-height: 100dvh;
+    width: 100%;
+  }
+  .writing-workspace .editor-tags input,
+  .writing-workspace #editor-summary,
+  .writing-workspace .publish-fields :is(input, textarea):not([type="checkbox"], [type="radio"]) {
+    font-size: 16px;
+  }
+  .writing-workspace .tiptap-editor { scroll-margin-block: 120px; }
+  .writing-workspace [data-editor-top-edge] [role="toolbar"] > div:first-child { min-height: 36px; }
+}

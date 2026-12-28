@@ -83,6 +83,7 @@ test('clearing the cover image and SEO fields in the publish sheet is saved', as
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: '대표 이미지 지우기' }).click();
+    await dialog.getByText('고급 설정', { exact: true }).click();
     await dialog.getByRole('button', { name: /^검색 노출/ }).click();
     for (const label of ['SEO 제목', '설명', 'Canonical URL', '키워드 (선택)']) {
       await dialog.getByLabel(label, { exact: true }).fill('');
@@ -420,6 +421,7 @@ test('the publish sheet notices a schedule passing while it stays open', async (
   const dialog = page.getByRole('dialog', { name: '발행 설정' });
   await dialog.getByRole('radio', { name: '예약' }).check();
   await dialog.locator('input[type="datetime-local"]').fill(await localDateTime(page, 2 * 60 * 1000));
+  await dialog.getByRole('button', { name: '완료 항목 보기' }).click();
   const required = dialog.locator('[data-quality-id="required-fields"]');
   await expect(required).not.toContainText('예약 시간이 이미 지났습니다');
 
@@ -443,6 +445,7 @@ test('a schedule timer that fires before the wall clock gets there checks again'
   await dialog.getByRole('radio', { name: '예약' }).check();
   const input = dialog.locator('input[type="datetime-local"]');
   await input.fill(await localDateTime(page, 2 * 60 * 1000));
+  await dialog.getByRole('button', { name: '완료 항목 보기' }).click();
   const required = dialog.locator('[data-quality-id="required-fields"]');
   await expect(required).not.toContainText('예약 시간이 이미 지났습니다');
 
@@ -472,6 +475,7 @@ test('a wall clock set forward past the schedule shows in the open sheet within 
   const dialog = page.getByRole('dialog', { name: '발행 설정' });
   await dialog.getByRole('radio', { name: '예약' }).check();
   await dialog.locator('input[type="datetime-local"]').fill(await localDateTime(page, 10 * 60 * 1000));
+  await dialog.getByRole('button', { name: '완료 항목 보기' }).click();
   const required = dialog.locator('[data-quality-id="required-fields"]');
   await expect(required).not.toContainText('예약 시간이 이미 지났습니다');
 
@@ -497,6 +501,7 @@ test('a reopened publish sheet checks a passed schedule in its first rendering',
   const time = await localDateTime(page, 2 * 60 * 1000);
   const input = dialog.locator('input[type="datetime-local"]');
   await input.fill(time);
+  page.once('dialog', prompt => prompt.accept());
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 

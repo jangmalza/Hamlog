@@ -86,7 +86,7 @@ test('production home keeps a styled shell until bootstrap hydration completes',
     await expect(shell).toBeVisible();
     await expect(shell).toHaveClass(/public-site/);
     // The HTML can be visible before the stylesheet finishes loading while JS is gated.
-    await expect(shell).toHaveCSS('font-family', /Noto Serif KR/);
+    await expect(shell).toHaveCSS('font-family', /^SUIT/);
     await expect(page.locator('.prerender-section')).toBeVisible();
     await expect(page.getByText('블로그 정보 불러오는 중...', { exact: true })).toHaveCount(0);
 
@@ -99,7 +99,7 @@ test('production home keeps a styled shell until bootstrap hydration completes',
       };
     });
 
-    expect(shellMetrics.fontFamily).toContain('Noto Serif KR');
+    expect(shellMetrics.fontFamily).toContain('SUIT');
     expect(shellMetrics.containerWidth).toBeGreaterThan(700);
     expect(shellMetrics.containerWidth).toBeLessThan(1280);
   } finally {

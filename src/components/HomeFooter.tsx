@@ -3,9 +3,17 @@ import type { SiteMeta } from '../types/blog';
 
 interface HomeFooterProps {
     profile: SiteMeta;
+    compact?: boolean;
 }
 
-export const HomeFooter = ({ profile }: HomeFooterProps) => {
+export const HomeFooter = ({ profile, compact }: HomeFooterProps) => {
+    if (compact) return (
+        <footer id="about" className="home-wrap flex flex-wrap items-center justify-between gap-x-4 py-4 text-[13px] text-[var(--text-muted)]">
+            <p>© {new Date().getFullYear()} {profile.title}</p>
+            <a className="py-2 hover:underline" href="/rss.xml">RSS 구독</a>
+        </footer>
+    );
+
     const { display, social } = profile;
     const links = display.showSocialLinks ? [
         ['GitHub', social.github], ['LinkedIn', social.linkedin], ['Twitter', social.twitter],

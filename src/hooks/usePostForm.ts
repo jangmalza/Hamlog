@@ -81,7 +81,6 @@ export const usePostForm = (post: Post | null) => {
     // A refresh may reveal a newer server version while our dirty input remains.
     const draftBaseRef = useRef<{ id: string | null; updatedAt: string | undefined }>({ id: post?.id ?? null, updatedAt: post?.updatedAt ?? '' });
     const acceptedPostRef = useRef<Post | null>(null);
-    const [slugTouched, setSlugTouched] = useState(!!post);
     const [tagInput, setTagInput] = useState('');
 
     // Keep the latest input available synchronously, including updates in the same
@@ -118,7 +117,6 @@ export const usePostForm = (post: Post | null) => {
         acceptedPostRef.current = savedPost;
         acceptDraftBaseline(savedPost);
         setDraft(next);
-        setSlugTouched(true);
         return { draft: next, hasNewerChanges };
     }, [setDraft, acceptDraftBaseline]);
 
@@ -144,23 +142,28 @@ export const usePostForm = (post: Post | null) => {
                 setTagInput('');
             }
             setDraft(toDraft(post || undefined));
-            setSlugTouched(!!post);
         }
     }, [post, setDraft]);
 
     const updateDraft = useCallback((patch: Partial<PostDraft>) => {
-        setDraft(prev => ({ ...prev, ...patch }));
+        setDraft(prev => ({
+            ...prev,
+            ...patch,
+            ...(patch.slug !== undefined && { manualSlug: Boolean(patch.slug.trim()) })
+        }));
     }, [setDraft]);
 
     const handleTitleChange = useCallback((value: string) => {
         setDraft(prev => {
             const next = { ...prev, title: value };
-            if (!slugTouched) {
+            // Older browser drafts have no manualSlug flag. Preserve any custom URL.
+            const manual = prev.manualSlug ?? Boolean(prev.slug && prev.slug !== slugify(prev.title));
+            if (!draftBaseRef.current.id && !manual) {
                 next.slug = slugify(value);
             }
             return next;
         });
-    }, [setDraft, slugTouched]);
+    }, [setDraft]);
 
     const handleStatusChange = useCallback((value: PostDraft['status']) => {
         setDraft(prev => ({
@@ -184,6 +187,7 @@ export const usePostForm = (post: Post | null) => {
     }, [setDraft]);
 
     const handleTagKeyDown = useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === 'Enter' || event.key === ',') {
             event.preventDefault();
             addTag(tagInput);
@@ -207,8 +211,6 @@ export const usePostForm = (post: Post | null) => {
         restoreDraftBaseUpdatedAt,
         acceptDraftBaseline,
         acceptSavedPost,
-        slugTouched,
-        setSlugTouched,
         tagInput,
         setTagInput,
         updateDraft,

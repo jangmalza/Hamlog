@@ -34,7 +34,7 @@ interface PublishDialogProps {
   onTagBlur: () => void;
   onRemoveTag: (tag: string) => void;
   onUpdateDraft: (patch: Partial<PostDraft>) => void;
-  onClose: () => void;
+  onClose: (implicit?: boolean) => void;
   onKeepDraft: () => void;
   onStatusChange: (status: PostStatus) => void;
   onConfirm: () => void | Promise<void>;
@@ -73,10 +73,13 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
 }) => {
   const coverInputRef = React.useRef<HTMLInputElement>(null);
   const dialogRef = React.useRef<HTMLDivElement>(null);
+  const closeRef = React.useRef(onClose);
+  React.useLayoutEffect(() => { closeRef.current = onClose; }, [onClose]);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const errorRef = React.useRef<HTMLParagraphElement>(null);
   const coverUrlInputRef = React.useRef<HTMLInputElement>(null);
   const [coverUrlOpen, setCoverUrlOpen] = React.useState(false);
+  const [showPassed, setShowPassed] = React.useState(false);
   const [seoOpen, setSeoOpen] = React.useState(false);
   // The past-schedule check compares with the current time. Keep it current
   // while the sheet is open, or a schedule that just passed would still read
@@ -132,16 +135,16 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
         event.preventDefault();
-        onClose();
+        closeRef.current(true);
         return;
       }
 
       const dialog = dialogRef.current;
       if (event.key !== 'Tab' || !dialog) return;
       const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'summary, button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )).filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0);
       if (focusable.length === 0) return;
 
@@ -166,7 +169,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus();
     };
-  }, [onClose, open]);
+  }, [open]);
 
   React.useEffect(() => {
     if (open && error) errorRef.current?.focus({ preventScroll: true });
@@ -176,6 +179,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
     if (open) return;
     setCoverUrlOpen(false);
     setSeoOpen(false);
+    setShowPassed(false);
   }, [open]);
 
   React.useEffect(() => {
@@ -184,6 +188,10 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
 
   if (!open) return null;
 
+  const checks = qualityAudit.items.slice().sort((a, b) => {
+    const order = { required: 0, warning: 1, pass: 2 };
+    return order[a.status] - order[b.status];
+  });
   const isPrivate = status === 'draft';
   const isScheduled = status === 'scheduled';
   const slug = slugify(draft.slug.trim() || draft.title.trim());
@@ -220,7 +228,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/20 px-2 sm:px-4"
       onMouseDown={event => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) onClose(true);
       }}
     >
       <div
@@ -242,13 +250,12 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
         </div>
 
         <div ref={contentRef} data-testid="publish-dialog-content" className="min-h-0 overflow-y-auto overscroll-contain">
-          <div className="grid gap-8 px-4 py-5 sm:px-6 sm:py-6 md:grid-cols-[minmax(0,1fr)_180px]">
-            <div className="min-w-0 space-y-1">
-              <p className="mb-2 text-xs font-semibold text-[var(--accent-strong)]">기본 설정</p>
-              <p className="truncate text-xl font-semibold text-[var(--text)]">
-                {draft.title.trim() || '제목 없음'}
-              </p>
-
+          <div className="publish-fields px-4 py-4 sm:px-6">
+            <p className="truncate text-xl font-semibold text-[var(--text)]">
+              {draft.title.trim() || '제목 없음'}
+            </p>
+            <section aria-labelledby="publish-basic">
+              <h3 id="publish-basic">기본 설정</h3>
               <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-5 text-sm">
                 <span className="font-semibold text-[var(--text)]">상태</span>
                 <div className="flex flex-wrap items-center gap-4 text-sm text-[var(--text-muted)]">
@@ -321,21 +328,9 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                   </p>
                 </div>
               )}
-
-              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
-                <span className="font-semibold text-[var(--text-muted)]">URL</span>
-                <div className="min-w-0">
-                  <input
-                    value={draft.slug}
-                    onChange={event => onUpdateDraft({ slug: event.target.value })}
-                    placeholder={slug}
-                    aria-label="글 URL"
-                    className="h-8 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[color:var(--border)] focus:px-2"
-                  />
-                  <p className="truncate text-[11px] text-[var(--text-muted)]">{postUrl}</p>
-                </div>
-              </div>
-
+            </section>
+            <section aria-labelledby="publish-content">
+              <h3 id="publish-content">콘텐츠 설정</h3>
               <div className="grid grid-cols-[64px_minmax(0,1fr)] border-b border-[color:var(--border)] py-3 text-sm">
                 <span className="pt-2 font-semibold text-[var(--text-muted)]">요약</span>
                 <textarea
@@ -377,6 +372,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                     </button>
                   ))}
                   <input
+                    aria-label="발행 태그"
                     value={tagInput}
                     onChange={event => onTagInputChange(event.target.value)}
                     onKeyDown={onTagKeyDown}
@@ -387,6 +383,92 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-y-2 py-3 text-sm">
+                <span className="font-semibold text-[var(--text-muted)]">대표 이미지</span>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+                  <button
+                    type="button"
+                    disabled={saving || uploading}
+                    onClick={() => coverInputRef.current?.click()}
+                    className="flex h-16 w-28 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[color:var(--border)] bg-[var(--surface-muted)] text-sm text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)]"
+                  >
+                    {draft.cover ? (
+                      <img src={draft.cover} alt="대표 이미지" className="h-full w-full object-cover" />
+                    ) : (
+                      <span>대표이미지 추가</span>
+                    )}
+                  </button>
+                  <input
+                    ref={coverInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={event => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        void onCoverUpload?.(file);
+                      }
+                      event.target.value = '';
+                    }}
+                  />
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                    <button
+                      type="button"
+                      disabled={uploading || saving}
+                      onClick={() => setCoverUrlOpen(current => !current)}
+                      aria-expanded={coverUrlOpen}
+                      aria-controls="publish-cover-url"
+                      className="underline decoration-[color:var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text)]"
+                    >
+                      주소로 넣기
+                    </button>
+                    {draft.cover && (
+                      <button
+                        type="button"
+                        disabled={uploading || saving}
+                        onClick={() => {
+                          onUpdateDraft({ cover: '' });
+                          setCoverUrlOpen(false);
+                        }}
+                        className="underline decoration-[color:var(--border-strong)] underline-offset-4 transition-colors hover:text-red-500 dark:hover:text-red-300"
+                      >
+                        대표 이미지 지우기
+                      </button>
+                    )}
+                  </div>
+                  {coverUrlOpen && (
+                    <input
+                      disabled={uploading || saving}
+                      id="publish-cover-url"
+                      ref={coverUrlInputRef}
+                      value={draft.cover}
+                      onChange={event => onUpdateDraft({ cover: event.target.value })}
+                      placeholder="https://..."
+                      aria-label="대표 이미지 주소"
+                      className="w-full rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text)] outline-none transition focus:border-[color:var(--accent)]"
+                    />
+                  )}
+                </div>
+              </div>
+            </section>
+            <details className="publish-advanced">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 py-3">
+                <span className="font-bold">고급 설정</span>
+                <span className="text-xs text-[var(--text-muted)]">URL · 시리즈 · 추천글 · 검색 노출</span>
+              </summary>
+              <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
+                <span className="font-semibold text-[var(--text-muted)]">URL</span>
+                <div className="min-w-0">
+                  <input
+                    value={draft.slug}
+                    onChange={event => onUpdateDraft({ slug: event.target.value })}
+                    placeholder={slug}
+                    aria-label="글 URL"
+                    className="h-8 w-full border border-transparent bg-transparent text-sm text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[color:var(--border)] focus:px-2"
+                  />
+                  <p className="truncate text-[11px] text-[var(--text-muted)]">{postUrl}</p>
+                </div>
+              </div>
               <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center border-b border-[color:var(--border)] py-3 text-sm">
                 <label htmlFor="publish-series" className="font-semibold text-[var(--text-muted)]">시리즈</label>
                 <div className="min-w-0">
@@ -412,8 +494,9 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                       checked={draft.featured}
                       onChange={event => onUpdateDraft({ featured: event.target.checked })}
                     />
-                    인기글
+                    추천글
                   </label>
+                  <span>메인에 최근 발행순으로 최대 3편 표시됩니다. 인기글은 조회수로 정해집니다.</span>
                 </div>
               </div>
 
@@ -516,75 +599,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
                   </div>
                 )}
               </div>
-            </div>
-
-            <div>
-              <button
-                type="button"
-                disabled={saving || uploading}
-                onClick={() => coverInputRef.current?.click()}
-                className="flex aspect-square w-full flex-col items-center justify-center gap-3 border border-[color:var(--border)] bg-[var(--surface-muted)] text-sm text-[var(--text-muted)] transition hover:border-[color:var(--accent)] hover:text-[var(--accent-strong)]"
-              >
-                {draft.cover ? (
-                  <img src={draft.cover} alt="대표 이미지" className="h-full w-full object-cover" />
-                ) : (
-                  <>
-                    <span className="text-3xl font-light">+</span>
-                    <span>대표이미지 추가</span>
-                  </>
-                )}
-              </button>
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={event => {
-                  const file = event.target.files?.[0];
-                  if (file) {
-                    void onCoverUpload?.(file);
-                  }
-                  event.target.value = '';
-                }}
-              />
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
-                <button
-                  type="button"
-                  disabled={uploading || saving}
-                  onClick={() => setCoverUrlOpen(current => !current)}
-                  aria-expanded={coverUrlOpen}
-                  aria-controls="publish-cover-url"
-                  className="underline decoration-[color:var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text)]"
-                >
-                  주소로 넣기
-                </button>
-                {draft.cover && (
-                  <button
-                    type="button"
-                    disabled={uploading || saving}
-                    onClick={() => {
-                      onUpdateDraft({ cover: '' });
-                      setCoverUrlOpen(false);
-                    }}
-                    className="underline decoration-[color:var(--border-strong)] underline-offset-4 transition-colors hover:text-red-500 dark:hover:text-red-300"
-                  >
-                    대표 이미지 지우기
-                  </button>
-                )}
-              </div>
-              {coverUrlOpen && (
-                <input
-                  disabled={uploading || saving}
-                  id="publish-cover-url"
-                  ref={coverUrlInputRef}
-                  value={draft.cover}
-                  onChange={event => onUpdateDraft({ cover: event.target.value })}
-                  placeholder="https://..."
-                  aria-label="대표 이미지 주소"
-                  className="mt-2 w-full rounded-lg border border-[color:var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text)] outline-none transition focus:border-[color:var(--accent)]"
-                />
-              )}
-            </div>
+            </details>
           </div>
           <section
             aria-labelledby="publish-quality-title"
@@ -617,8 +632,16 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
               </span>
             </div>
 
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {qualityAudit.items.map(item => {
+            {qualityAudit.items.some(item => item.status === 'pass') && (
+              <button type="button" aria-expanded={showPassed} aria-controls="publish-checks"
+                className="mt-2 min-h-8 text-xs font-semibold underline underline-offset-4"
+                onClick={() => setShowPassed(value => !value)}>
+                {showPassed ? '완료 항목 숨기기' : '완료 항목 보기'}
+              </button>
+            )}
+            <ul id="publish-checks" className="mt-2 grid gap-2 sm:grid-cols-2">
+              {checks.map(item => {
+                if (item.status === 'pass' && !showPassed) return null;
                 const warning = item.status === 'warning';
                 const required = item.status === 'required';
                 return (
@@ -675,7 +698,7 @@ const PublishDialog: React.FC<PublishDialogProps> = ({
           <div className="flex justify-center gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => onClose()}
               disabled={saving || uploading}
               className="min-h-11 min-w-0 flex-1 rounded-full border border-[color:var(--border)] px-3 text-sm text-[var(--text)] transition hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-w-20 sm:flex-none sm:px-6"
             >

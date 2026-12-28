@@ -1,0 +1,297 @@
+.home-page,
+.public-site[data-prerendered="home"] {
+  --font-public: var(--font-suit);
+  --font-ui: var(--font-public);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.home-wrap,
+[data-prerendered="home"] .prerender-container {
+  width: min(1112px, 92%, 100% - 32px);
+  margin-inline: auto;
+}
+
+.home-page :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.home-intro {
+  background: var(--home-intro);
+  border-bottom: 1px solid var(--border);
+}
+
+.home-browse {
+  padding-top: 25px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30%;
+  column-gap: clamp(26px, 3.1vw, 42px);
+  align-items: start;
+}
+
+.home-sidebar {
+  grid-column: 2;
+  display: grid;
+  gap: 26px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home-browse #writing {
+  grid-area: 1 / 1;
+}
+
+.home-heading {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.home-ranking {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.home-rank {
+  display: flex;
+  align-items: center;
+  min-height: 78px;
+  gap: 15px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.home-rank:hover,
+.home-rank:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.home-rank-number {
+  flex: none;
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-rank-text {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.home-rank-text h3 {
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.home-categories button[aria-pressed] {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.home-categories button[aria-pressed="true"],
+.home-views button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
+.home-toolbar,
+.home-search,
+.home-views {
+  display: flex;
+  align-items: center;
+}
+
+.home-toolbar {
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-search,
+.home-views,
+.home-filter {
+  min-height: 36px;
+  background: var(--surface);
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.home-search {
+  margin-left: auto;
+  flex: 0 1 235px;
+  min-width: 0;
+  padding-inline: 11px;
+}
+
+.home-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.home-search input:focus-visible { outline: none; }
+.home-views { padding: 2px; }
+
+.home-views button {
+  padding-inline: 10px;
+  min-height: 30px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.home-filter {
+  display: none;
+  appearance: none;
+  width: 138px;
+  padding-inline: 10px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.home-post {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-thumbnail {
+  flex: none;
+  width: 128px;
+  height: 78px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.home-post-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.home-post h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.42;
+  word-break: keep-all;
+}
+
+.home-post:hover h3 { color: var(--accent-strong); }
+
+.home-summary,
+.home-match {
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.home-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 13px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-meta time {
+  border-left: 1px solid var(--border);
+  padding-left: 13px;
+  line-height: 1.1;
+}
+
+.home-page .post-views {
+  margin-left: 0;
+  font-size: 12px;
+}
+
+/* The title-only view moves the ranking above the full-width feed. */
+.home-list { display: block; }
+.home-list .home-categories,
+.home-list .home-summary { display: none; }
+.home-list .home-filter { display: block; }
+.home-list .home-ranking {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  margin-bottom: 25px;
+}
+.home-list .home-post { padding-block: 10px; }
+.home-list .home-thumbnail { width: 72px; height: 44px; }
+.home-list .home-post h3 { font-size: 17px; }
+.home-list .home-post-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+}
+.home-list .home-match { grid-area: 2 / 1 / 3 / -1; }
+.home-list .home-meta { margin-top: 0; max-width: 310px; }
+
+@media (max-width: 1023px) {
+  .home-browse { display: block; padding-top: 16px; }
+  .home-categories { display: none; }
+  .home-filter { display: block; }
+  .home-ranking, .home-list .home-ranking {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    margin: 7px 0 18px;
+    gap: 8px;
+  }
+  .home-rank { padding: 10px 12px; gap: 10px; }
+  .home-rank-text { font-size: 14px; }
+  .home-post { gap: 14px; }
+  .home-thumbnail { width: 106px; height: 74px; }
+}
+
+@media (max-width: 760px) {
+  .home-heading { min-height: 32px; font-size: 18px; }
+  .home-ranking, .home-list .home-ranking { grid-template-columns: 1fr; gap: 6px; }
+  .home-rank { min-height: 44px; padding: 8px 10px; gap: 8px; }
+  .home-rank-number { font-size: 17px; }
+  .home-rank-text {
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .home-toolbar { gap: 7px; padding-bottom: 9px; }
+  .home-toolbar > div:first-child { flex: none; }
+  .home-search { padding-inline: 8px; font-size: 12px; }
+  .home-filter { width: 80px; text-align: center; padding-inline: 4px; font-size: 12px; }
+  .home-list .home-post-text { display: block; }
+  .home-list .home-meta { margin-top: 6px; }
+}
+
+@media (max-width: 639px) {
+  .home-views, .home-summary, .home-list .home-thumbnail { display: none; }
+  .home-search { flex-basis: 162px; }
+  .home-post { flex-direction: row-reverse; gap: 12px; }
+  .home-thumbnail { width: 78px; height: 60px; }
+  .home-post h3, .home-list .home-post h3 { font-size: 16px; text-wrap: balance; }
+  .home-meta, .home-page .post-views { font-size: 11px; }
+  .home-meta { gap: 4px 9px; margin-top: 7px; }
+  .home-meta time { padding-left: 9px; }
+}

@@ -67,7 +67,7 @@ export default function PostRow({ post, selected, toggle, sort, edit, preview, a
       <div className="min-w-0">
         <button className="flex max-w-full items-center gap-1.5 text-left text-sm font-semibold hover:text-[var(--accent-strong)] sm:text-base"
           onClick={() => edit(post.id)} title={item.title}>
-          {item.featured && <Star size={14} className="shrink-0 fill-current text-[var(--accent)]" aria-label="인기글" />}
+          {item.featured && <Star size={14} className="shrink-0 fill-current text-[var(--accent)]" aria-label="추천글" />}
           <span className="line-clamp-2 [overflow-wrap:anywhere]">{item.title}</span>
         </button>
         {post.editDraft && <p className="mt-1 truncate text-xs text-[var(--text-muted)]" title={post.title}>

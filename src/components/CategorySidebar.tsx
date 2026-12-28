@@ -5,13 +5,14 @@ import { normalizeCategoryKey } from '../utils/category';
 
 interface CategorySidebarProps {
     categoryTree: CategoryTreeResult;
+    compact?: boolean;
     selectedCategory: string | null;
     onSelectCategory: (category: string | null) => void;
 }
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
 
-export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCategory }: CategorySidebarProps) => {
+export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCategory, compact = false }: CategorySidebarProps) => {
     const panelId = useId();
     const trigger = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
@@ -26,7 +27,7 @@ export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCatego
 
     const renderOption = (node?: CategoryNode) => {
         const active = node ? selected?.id === node.id : !selectedCategory;
-        const name = node?.name ?? '분류 전체보기';
+        const name = node?.name ?? (compact ? '전체 글' : '분류 전체보기');
         return (
             <button type="button" aria-pressed={active} title={name}
                 onClick={() => {
@@ -38,7 +39,7 @@ export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCatego
                     : 'text-[var(--text)] hover:bg-[var(--accent-soft)]'}`}>
                 <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate">{name}</span>
-                    {(node?.hasNew ?? categoryTree.hasNew) && (
+                    {!compact && (node?.hasNew ?? categoryTree.hasNew) && (
                         <span aria-label="새 글" className={`size-1.5 shrink-0 rounded-full ${active ? 'bg-current' : 'bg-[var(--accent)]'}`} />
                     )}
                 </span>
@@ -59,8 +60,9 @@ export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCatego
                     {hasChildren && (
                         <button type="button" aria-expanded={isExpanded} aria-label={`${node.name} 하위 카테고리`}
                             onClick={() => setExpanded(previous => ({ ...previous, [node.id]: !isExpanded }))}
-                            className={`grid size-11 shrink-0 place-items-center rounded-md text-[var(--text-muted)] hover:bg-[var(--accent-soft)] lg:size-9 ${focus}`}>
-                            <ChevronRight aria-hidden="true" size={16} className={isExpanded ? 'rotate-90' : ''} />
+                            className={`grid ${compact ? 'min-h-10 px-2 text-xs' : 'size-11 lg:size-9'} shrink-0 place-items-center rounded-md text-[var(--text-muted)] hover:bg-[var(--accent-soft)] ${focus}`}>
+                            {compact ? (isExpanded ? '접기' : '펼치기')
+                                : <ChevronRight aria-hidden="true" size={16} className={isExpanded ? 'rotate-90' : ''} />}
                         </button>
                     )}
                 </div>
@@ -70,6 +72,24 @@ export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCatego
             </li>
         );
     };
+
+    const options = (
+        <>
+            <div className="flex">{renderOption()}</div>
+            {categoryTree.roots.length ? (
+                <ul>{categoryTree.roots.map(node => renderNode(node, 0))}</ul>
+            ) : (
+                <p className="px-3 py-2 text-xs text-[var(--text-muted)]">등록된 카테고리가 없습니다.</p>
+            )}
+        </>
+    );
+
+    if (compact) return (
+        <aside className="home-categories" aria-label="글 카테고리">
+            <h2 className="home-heading">카테고리</h2>
+            <div className="mt-3 border-t border-[color:var(--border)] pt-2">{options}</div>
+        </aside>
+    );
 
     return (
         <aside aria-label="글 카테고리" className="min-w-0">
@@ -87,12 +107,7 @@ export const CategorySidebar = ({ categoryTree, selectedCategory, onSelectCatego
                     <span className="text-xs text-[var(--text-muted)]">{categoryTree.allNames.length}개</span>
                 </div>
                 <div id={panelId} className={`${open ? 'block' : 'hidden'} space-y-1 px-2 pb-2 lg:block lg:p-0`}>
-                    <div className="flex">{renderOption()}</div>
-                    {categoryTree.roots.length ? (
-                        <ul>{categoryTree.roots.map(node => renderNode(node, 0))}</ul>
-                    ) : (
-                        <p className="px-3 py-2 text-xs text-[var(--text-muted)]">등록된 카테고리가 없습니다.</p>
-                    )}
+                    {options}
                 </div>
             </div>
         </aside>

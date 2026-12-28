@@ -14,7 +14,7 @@ const tools = [
   ['이미지 보관함', Image], ['내 글 연결', Link2], ['블록 순서', ArrowDownUp],
   ['글 템플릿', Files], ['마크다운', FileCode2], ['단축키', Keyboard]
 ] as const;
-type Tool = typeof tools[number][0];
+export type Tool = typeof tools[number][0];
 const templates = [
   ['개발 기록', '해결할 문제', '시도한 방법', '해결 과정', '다음에 확인할 점'],
   ['프로젝트 소개', '만든 이유', '주요 기능', '기술 선택', '결과와 배운 점'],
@@ -96,11 +96,11 @@ function Library({ editor, close, setCover }: Action & { setCover: (url: string)
   </>;
 }
 
-export default function WritingTools({ editor, title, activeId, setCover, onClose, resumedMarkdown }: {
-  resumedMarkdown?: string; editor: Editor; title: string; activeId: string | null; setCover: (url: string) => void; onClose: () => void;
+export default function WritingTools({ editor, title, activeId, setCover, onClose, resumedMarkdown, initialTool }: {
+  initialTool?: Tool; resumedMarkdown?: string; editor: Editor; title: string; activeId: string | null; setCover: (url: string) => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [tool, setTool] = useState<Tool | undefined>(resumedMarkdown === undefined ? undefined : '마크다운');
+  const [tool, setTool] = useState<Tool | undefined>(resumedMarkdown === undefined ? initialTool : '마크다운');
   const [restoredSource, setRestoredSource] = useState(resumedMarkdown);
   const [markdownDirty, setMarkdownDirty] = useState(false);
   const leave = (next?: Tool) => {
