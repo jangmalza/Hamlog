@@ -1,3 +1,4 @@
+import type { PostOrders } from '../../server/utils/postOrder.js';
 import type { Post, PostInput, PostRevision, PostRevisionDetail } from '../data/blogData';
 import { requestJson, requestVoid } from './client';
 import type { SearchPage, SearchPost } from '../types/search';
@@ -11,6 +12,7 @@ export type UpdatePostInput = Partial<SavePostInput> & {
 };
 
 interface PostListResponse {
+  orders?: PostOrders;
   posts: Post[];
   total: number;
 }
@@ -20,10 +22,10 @@ interface PostViewResponse {
   views: number;
 }
 
-export async function fetchPosts(summaryOnly = false, editorId?: string): Promise<Post[]> {
+export async function fetchPosts(summaryOnly = false, editorId?: string): Promise<PostListResponse> {
   const path = editorId === undefined ? '/posts' : '/posts?editor=' + encodeURIComponent(editorId);
   const data = await requestJson<PostListResponse>(summaryOnly ? '/posts?summary=true' : path);
-  return data.posts;
+  return data;
 }
 
 export async function fetchPostBySlug(slug: string): Promise<Post> {

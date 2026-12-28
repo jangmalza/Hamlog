@@ -10,6 +10,7 @@ const requireData = process.env.HAMLOG_REQUIRE_DATA === 'true';
 const postsFilePath = path.join(dataDir, 'posts.json');
 const postSaveIntentPath = path.join(dataDir, 'post-save.json');
 const postsDir = path.join(dataDir, 'posts');
+const postOrdersFilePath = path.join(dataDir, 'post-orders.json');
 const postViewsFilePath = path.join(dataDir, 'post-views.json');
 const analyticsFilePath = path.join(dataDir, 'analytics.json');
 const categoriesFilePath = path.join(dataDir, 'categories.json');
@@ -179,6 +180,27 @@ const verify = async () => {
 
     if (JSON.stringify(indexPost) !== JSON.stringify(filePost)) {
       errors.push(`${fileName}의 내용이 posts.json 인덱스와 다릅니다.`);
+    }
+  }
+
+  if (await pathExists(postOrdersFilePath)) {
+    try {
+      const orders = await readJsonFile(postOrdersFilePath);
+      if (!orders || typeof orders !== 'object' || Array.isArray(orders)) {
+        errors.push('post-orders.json 최상위 값은 객체여야 합니다.');
+      } else {
+        // Restored data can include IDs no longer visible in the original scope.
+        for (const [scope, order] of Object.entries(orders)) {
+          if (!/^(home|featured|category:.+)$/.test(scope) ||
+              !Array.isArray(order?.ids) || !order.ids.every(id => typeof id === 'string' && id.length > 0) ||
+              new Set(order.ids).size !== order.ids.length ||
+              !Number.isSafeInteger(order.pinned) || order.pinned < 0 || order.pinned > order.ids.length) {
+            errors.push(`글 순서 또는 상단 고정 수가 올바르지 않습니다. (${scope})`);
+          }
+        }
+      }
+    } catch (error) {
+      errors.push(`post-orders.json을 읽을 수 없습니다. ${error.message}`);
     }
   }
 

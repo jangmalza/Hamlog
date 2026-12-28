@@ -11,12 +11,13 @@ import './postManager.css';
 interface Props {
   onEdit: (id: string, history?: boolean) => void;
   onNew: () => void;
+  onOrder: () => void;
   onChanged: () => void;
 }
 
 const bulk: Action[] = ['category', 'addTags', 'removeTags', 'series', 'private', 'trash'];
 
-export default function PostManager({ onEdit, onNew, onChanged }: Props) {
+export default function PostManager({ onEdit, onNew, onOrder, onChanged }: Props) {
   const { data, loading, error, filters, update, refresh, selection, setSelection, selectAll, selecting } = useManagementList();
   const [trash, setTrash] = useState(false);
   const [preview, setPreview] = useState<SelectedPost>();
@@ -51,8 +52,9 @@ export default function PostManager({ onEdit, onNew, onChanged }: Props) {
   const filtered = Boolean(filters.q || filters.status || filters.category || filters.from || filters.to || filters.featured || filters.tag || filters.series || filters.review);
 
   return <section className="post-manager" aria-labelledby="management-title">
-    <div className="pm-head">
+    <div className="pm-head flex-wrap">
       <h1 id="management-title" tabIndex={-1}>글 관리</h1>
+      <button className="pm-button" onClick={onOrder}>순서 편집</button>
       <button className="pm-button" onClick={() => setTrash(true)}><Trash2 size={16} />휴지통</button>
       <button className="pm-primary" onClick={onNew}><PenLine size={16} />새 글 작성</button>
     </div>

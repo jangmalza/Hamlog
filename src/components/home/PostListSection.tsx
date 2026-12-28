@@ -10,6 +10,8 @@ interface PostListSectionProps {
     popularPosts: SearchPost[];
     recommendedPosts: SearchPost[];
     filteredPosts: SearchPost[];
+    pinnedCount: number;
+    featuredPins: number;
     categoryTree: CategoryTreeResult;
     selectedCategory: string | null;
     selectedTag: string | null;
@@ -37,6 +39,8 @@ export const PostListSection = ({
     popularPosts,
     recommendedPosts,
     filteredPosts,
+    pinnedCount,
+    featuredPins,
     categoryTree,
     selectedCategory,
     selectedTag,
@@ -67,7 +71,7 @@ export const PostListSection = ({
             <div className="home-sidebar">
                 {!searchActive && !selectedCategory && <>
                     <FeaturedSection posts={popularPosts} />
-                    <FeaturedSection posts={recommendedPosts} recommended />
+                    <FeaturedSection posts={recommendedPosts} recommended pinnedCount={featuredPins} />
                 </>}
                 <CategorySidebar compact categoryTree={categoryTree} selectedCategory={selectedCategory}
                     onSelectCategory={onSelectCategory} />
@@ -150,7 +154,7 @@ export const PostListSection = ({
                     {filteredPosts.length > 0 && (
                         <div>
                             {filteredPosts.map((post, index) => (
-                                <PostCard key={post.id} post={post} variant="home" index={index}
+                                <PostCard key={post.id} post={post} variant="home" index={index} pinned={index < pinnedCount}
                                     searchQuery={normalizedQuery} searchExcerpt={post.searchExcerpt} returnTo={returnTo} />
                             ))}
                         </div>

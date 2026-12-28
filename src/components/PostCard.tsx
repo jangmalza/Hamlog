@@ -4,12 +4,14 @@ import { isPrerenderHandoffPending } from '../utils/prerenderState';
 import type { Post } from '../data/blogData';
 import { formatDate } from '../utils/formatDate';
 import { buildImageVariantSrcSet, buildImageVariantUrl } from '../utils/imageUrl';
+import { homeTitle } from '../utils/homeTitle';
 import SearchHighlight from './SearchHighlight';
 
 interface PostCardProps {
   post: Post;
   variant?: 'home' | 'compact' | 'ranked' | 'recommended';
   index?: number;
+  pinned?: boolean;
   searchQuery?: string;
   searchExcerpt?: string;
   returnTo?: string;
@@ -82,15 +84,9 @@ const PostImage = ({ post, home = false, index = 0 }: { post: Post; home?: boole
   );
 };
 
-// Keep the stored title intact. Omit only a repeated category prefix on the home page.
-function homeTitle(post: Post) {
-  const prefix = `[${post.category}]`;
-  if (!post.category || !post.title.startsWith(prefix)) return post.title;
-  return post.title.slice(prefix.length).trimStart() || post.title;
-}
-
-const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 0, searchQuery, searchExcerpt, returnTo }) => {
+const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 0, pinned, searchQuery, searchExcerpt, returnTo }) => {
   const [animateEntrance] = useState(() => !isPrerenderHandoffPending());
+  const pin = pinned && <span className="home-pinned">고정</span>;
   const to = `/posts/${post.slug}`;
 
   if (variant === 'ranked' || variant === 'recommended') {
@@ -98,7 +94,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
       <Link to={to} className="home-rank">
         {variant === 'ranked' && <span className="home-rank-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>}
         <div className="home-rank-text">
-          <h3>{homeTitle(post)}</h3>
+          <h3>{pin}{homeTitle(post)}</h3>
           <PostViewCount views={post.views} />
         </div>
       </Link>
@@ -110,7 +106,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, variant = 'compact', index = 
       <Link to={to} state={{ returnTo }} className="home-post">
         <PostImage post={post} home index={index} />
         <div className="home-post-text">
-          <h3><SearchHighlight text={searchQuery ? post.title : homeTitle(post)} query={searchQuery} /></h3>
+          <h3>{pin}<SearchHighlight text={searchQuery ? post.title : homeTitle(post)} query={searchQuery} /></h3>
           {(searchExcerpt || post.summary) && (
             <p className={searchQuery ? 'home-match' : 'home-summary'}>
               <SearchHighlight text={searchExcerpt || post.summary} query={searchQuery} />

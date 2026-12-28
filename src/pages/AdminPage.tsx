@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import '../components/admin/post/writing.css';
 import AdminHeader from '../components/admin/AdminHeader';
 import AdminNotice from '../components/admin/AdminNotice';
+import PostOrderEditor from '../components/admin/management/PostOrderEditor';
 import PostManager from '../components/admin/management/PostManager';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import CategorySection from '../components/admin/sections/CategorySection';
@@ -58,8 +59,9 @@ const AdminPage: React.FC = () => {
   const isWideWorkspace = useMediaQuery('(min-width: 1536px)');
   const postListVisible = !writingFocus && (isWideWorkspace ? desktopPostListOpen : postListOpen);
   const postListFocusTargetRef = useRef<'list' | 'editor' | null>(null);
-  const { activeId, activeSection, editing, updateAdminLocation } = useAdminRouteState();
-  const managing = activeSection === 'posts' && !editing;
+  const [orderDirty, setOrderDirty] = useState(false);
+  const { activeId, activeSection, editing, ordering, updateAdminLocation } = useAdminRouteState();
+  const managing = activeSection === 'posts' && !editing && !ordering;
   const fetchPosts = useCallback(() => loadEditorPosts('full', activeId ?? ''), [activeId, loadEditorPosts]);
   const needsDetail = Boolean(activeId && loadedEditorId !== activeId && !fullPostIds.includes(activeId));
   useEffect(() => {
@@ -88,7 +90,7 @@ const AdminPage: React.FC = () => {
 
   const [categoryDirty, setCategoryDirty] = useState(false);
   const confirmEditorNavigation = useAdminDirtyNavigation({
-    editorDirty: activeSection === 'categories' ? categoryDirty : editing && editorDirty
+    editorDirty: activeSection === 'categories' ? categoryDirty : ordering ? orderDirty : editing && editorDirty
   });
   const { categories, loadCategories, replaceCategories } = useCategories();
   const categoryTree = React.useMemo(() => buildCategoryTree({ categories, posts }), [categories, posts]);
@@ -167,7 +169,7 @@ const AdminPage: React.FC = () => {
   };
 
   const handleSectionChange = (section: AdminSection) => {
-    if (section === activeSection && !editing) return;
+    if (section === activeSection && !editing && !ordering) return;
     if (!confirmEditorNavigation()) return;
     updateAdminLocation({ section });
   };
@@ -231,10 +233,11 @@ const AdminPage: React.FC = () => {
   const requestedPostLoading = loading || (!postFetchError && (loadedMode !== 'full' || needsDetail));
 
   return (
-    <div className={`admin-compact ${activeSection === 'categories' ? 'category-workspace' : ''} min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300 ${editing ? 'writing-workspace' : ''}`}>
+    <div className={`admin-compact ${activeSection === 'categories' ? 'category-workspace' : ordering ? 'order-workspace' : ''} min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300 ${editing ? 'writing-workspace' : ''}`}>
       <div className={writingFocus && editing ? 'hidden' : 'contents'}>
         <AdminHeader
-          compact={(editing && !postListVisible) || activeSection === 'categories'}
+          compact={(editing && !postListVisible) || activeSection === 'categories' || ordering}
+          ordering={ordering}
           activeSection={activeSection}
           sections={ADMIN_SECTIONS}
           logoutError={logoutError}
@@ -291,7 +294,13 @@ const AdminPage: React.FC = () => {
             />
           )}
 
+          {ordering && <PostOrderEditor
+            onDirtyChange={setOrderDirty}
+            onBack={() => { if (confirmEditorNavigation()) updateAdminLocation({ ordering: false }); }}
+          />}
+
           {managing && <PostManager
+            onOrder={() => updateAdminLocation({ ordering: true })}
             onEdit={(id, history) => updateAdminLocation({ post: id, history })}
             onNew={handleNew}
             onChanged={() => {

@@ -30,6 +30,7 @@ import { resetAnalyticsPresence } from '../services/analyticsService.js';
 import { COMMENT_LIMITS } from '../services/commentService.js';
 import { SEARCH_QUERY_MAX_LENGTH, SEARCH_RESULT_LIMIT } from '../controllers/searchController.js';
 import { defaultProfile } from '../utils/normalizers/profileNormalizers.js';
+import { orderPosts } from '../utils/postOrder.js';
 
 const adminPassword = process.env.ADMIN_PASSWORD ?? 'test-password';
 const TRUSTED_ORIGIN = 'http://hamlog.test';
@@ -1930,4 +1931,66 @@ test('category manager guards concurrent writes, preserves private edits and mov
     const fallback = removed.categories.find(item => item.name === '미분류');
     await change('patch', '/' + fallback.id, removed.version, { name: 'default' }).expect(400);
     await change('post', '/transfer', removed.version, { mode: 'merge', sourceIds: [fallback.id], targetId: child.id }).expect(400);
+});
+
+test('post ordering keeps pins above new arrivals without mutating source posts', () => {
+    const posts = ['2020', '2024', '2023', '2022'].map(id => ({ id, publishedAt: id + '-05-01' }));
+    const ids = list => list.map(post => post.id);
+    assert.deepEqual(ids(orderPosts(posts)), ['2024', '2023', '2022', '2020']);
+    assert.deepEqual(ids(orderPosts(posts, { ids: ['missing', '2022', '2020', '2023'], pinned: 2 })),
+        ['2022', '2024', '2020', '2023']);
+    assert.deepEqual(ids(posts), ['2020', '2024', '2023', '2022']);
+});
+
+test('post order API isolates public lists, rejects stale changes, and preserves post history', async () => {
+    const url = '/api/posts/manage/order';
+    const cookies = await loginAsAdmin();
+    const get = () => request(app).get(url).set('Cookie', cookies);
+    const save = (version, scope, order) =>
+        withTrustedOrigin(request(app).put(url).set('Cookie', cookies)).send({ scope, order, version });
+    const makePost = (id, category, more = {}) => ({
+        id, slug: id, title: id, category, contentHtml: '<p>Body</p>', publishedAt: '2023-01-01',
+        status: 'published', updatedAt: '2023-01-02T13:00:00.000Z', ...more
+    });
+    await writeCategories([
+        { id: 'parent', name: 'Web' }, { id: 'child', name: 'CSS', parentId: 'parent' },
+        { id: 'other', name: 'Music' }
+    ]);
+    await writePosts([
+        makePost('one', 'Web'), makePost('two', 'CSS', { featured: true }), makePost('three', 'Music', { featured: true }),
+        makePost('draft', 'Web', { status: 'draft' }), makePost('trash', 'Web', { deletedAt: '2023-02-02T00:00:00Z' }),
+        makePost('later', 'Web', { status: 'scheduled', scheduledAt: '2099-02-01T00:00:00Z' })
+    ]);
+    const original = await readPosts();
+    await request(app).get(url).expect(401);
+    await request(app).put(url).send({}).expect(401);
+    await request(app).put(url).set('Cookie', cookies).send({}).expect(403);
+    const initial = (await get().expect(200)).body;
+    assert.deepEqual(initial.posts.map(post => post.id).sort(), ['one', 'three', 'two']);
+    assert.ok(initial.posts.every(post => !('contentHtml' in post)));
+    const home = { ids: ['three', 'one', 'two'], pinned: 1 };
+    const category = { ids: ['two', 'one'], pinned: 0 };
+    const featured = { ids: ['two', 'three'], pinned: 1 };
+    const scope = 'category:parent';
+    await save(undefined, 'home', home).expect(428);
+    for (const [target, order] of [
+        ['home', category], ['home', { ...home, pinned: 4 }], ['home', { ...home, ids: ['two', 'one', 'one'] }],
+        ['home', { ...home, ids: ['one', 'two', 'draft'] }], ['featured', category], [scope, featured],
+        ['category:missing', null]
+    ]) await save(initial.version, target, order).expect(400);
+    const saved = (await save(initial.version, 'home', home).expect(200)).body;
+    await save(initial.version, scope, category).expect(409);
+    const second = (await save(saved.version, scope, category).expect(200)).body;
+    const third = (await save(second.version, 'featured', featured).expect(200)).body;
+    const publicList = async () => (await request(app).get('/api/posts?summary=true').expect(200)).body.orders;
+    assert.deepEqual(await publicList(), { home, [scope]: category, featured });
+    assert.deepEqual((await get()).body, third);
+    assert.deepEqual(await readPosts(), original);
+    assert.deepEqual(await readPostRevisions('two'), []);
+    await save(third.version, scope, null).expect(200);
+    assert.deepEqual(await publicList(), { home, featured });
+    await writePosts(original.map(post => post.id === 'three' ? { ...post, status: 'draft' } : post));
+    assert.deepEqual(await publicList(), {
+        home: { ids: ['one', 'two'], pinned: 0 }, featured: { ids: ['two'], pinned: 1 }
+    });
 });

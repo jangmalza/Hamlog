@@ -12,6 +12,7 @@ import {
     restoreTrashedPostService,
     permanentlyDeletePostService
 } from '../services/postService.js';
+import { publicOrders } from '../services/postOrderService.js';
 import { toPublicPostDetail } from '../utils/seoContent.js';
 
 export const getPosts = async (req, res) => {
@@ -22,7 +23,8 @@ export const getPosts = async (req, res) => {
         if (detailId !== undefined && typeof detailId !== 'string') return res.status(400).json({ message: '잘못된 글 ID입니다.' });
         const result = await getAllPostsService(Boolean(req.user) && !summaryOnly, summaryOnly, detailId);
         if (req.user && !summaryOnly) res.set('Cache-Control', 'no-store');
-        res.json({ posts: result.data, total: result.data.length });
+        const orders = await publicOrders(result.data);
+        res.json({ posts: result.data, total: result.data.length, ...(Object.keys(orders).length && { orders }) });
     } catch (error) {
         console.error('Failed to fetch posts', error);
         res.status(500).json({ message: '포스트를 불러오지 못했습니다.' });

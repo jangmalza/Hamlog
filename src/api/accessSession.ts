@@ -74,7 +74,7 @@ export function reauthenticate(manual = false): string {
     if (sessionStorage.getItem(STORAGE_KEY) !== raw) throw new Error('Session storage unavailable');
     const url = new URL('/admin', location.origin);
     const current = new URLSearchParams(location.search);
-    for (const name of ['section', 'post', 'new', 'history', 'q', 'status', 'category', 'descendants',
+    for (const name of ['section', 'post', 'new', 'history', 'order', 'q', 'status', 'category', 'descendants',
       'series', 'tag', 'featured', 'review', 'date', 'from', 'to', 'sort', 'page', 'size']) {
       const value = current.get(name);
       if (value) url.searchParams.set(name, value);

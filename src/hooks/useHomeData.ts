@@ -29,6 +29,7 @@ export function useHomeData() {
         () => appBootstrapData?.categories ?? []
     );
 
+    const orders = usePostStore(state => state.orders);
     const posts = usePostStore(state => state.posts);
     const loading = usePostStore(state => state.loading);
     const error = usePostStore(state => state.error);
@@ -94,6 +95,7 @@ export function useHomeData() {
     return {
         profile,
         managedCategories,
+        orders,
         posts,
         loading: initialLoading || (loading && !hasLoaded), // Unified loading state
         error,

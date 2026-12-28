@@ -9,7 +9,7 @@ import PostArticleHeader from '../../PostArticleHeader';
 
 const PostContent = lazy(() => import('../../PostContent'));
 
-function Modal({ title, wide, busy, close, children }: {
+export function Modal({ title, wide, busy, close, children }: {
   title: string; wide?: boolean; busy?: boolean; close: () => void; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);

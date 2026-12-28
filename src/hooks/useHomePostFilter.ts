@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { categoryScope, orderPosts, type PostOrders } from '../../server/utils/postOrder.js';
 import type { Post } from '../types/blog';
 import type { Category } from '../types/category';
 import { isPostVisible } from '../utils/postStatus';
@@ -14,6 +15,7 @@ const POPULAR_POST_LIMIT = 3;
 
 interface UsePostFilterProps {
     posts: Post[];
+    orders: PostOrders;
     managedCategories: Category[];
 }
 
@@ -31,7 +33,7 @@ const filterKeyFor = (params: URLSearchParams) => JSON.stringify([
     params.get('series')?.trim() || null
 ]);
 
-export function useHomePostFilter({ posts, managedCategories }: UsePostFilterProps) {
+export function useHomePostFilter({ posts, managedCategories, orders }: UsePostFilterProps) {
     const [params, setParams] = useSearchParams();
     const selectedCategory = params.get('category') || null;
     const selectedTag = params.get('tag')?.trim() || null;
@@ -180,13 +182,7 @@ export function useHomePostFilter({ posts, managedCategories }: UsePostFilterPro
 
     const visiblePosts = useMemo(() => posts.filter(post => isPostVisible(post)), [posts]);
 
-    const sortedPosts = useMemo(
-        () =>
-            [...visiblePosts].sort(
-                (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
-            ),
-        [visiblePosts]
-    );
+    const sortedPosts = useMemo(() => orderPosts(visiblePosts, orders.home), [visiblePosts, orders.home]);
 
     const popularPosts = useMemo(
         () => {
@@ -204,8 +200,8 @@ export function useHomePostFilter({ posts, managedCategories }: UsePostFilterPro
     );
 
     const recommendedPosts = useMemo(
-        () => sortedPosts.filter(post => post.featured).slice(0, POPULAR_POST_LIMIT),
-        [sortedPosts]
+        () => orderPosts(visiblePosts.filter(post => post.featured), orders.featured).slice(0, POPULAR_POST_LIMIT),
+        [visiblePosts, orders.featured]
     );
 
     const newSince = useMemo(
@@ -241,19 +237,15 @@ export function useHomePostFilter({ posts, managedCategories }: UsePostFilterPro
         return keys;
     }, [selectedCategory, categoryTree]);
 
+    const selectedNode = selectedCategory && categoryTree.nodesByKey.get(normalizeCategoryKey(selectedCategory));
+    const currentOrder = selectedNode ? orders[categoryScope(selectedNode.id)] : selectedCategory ? undefined : orders.home;
     const categoryPosts = useMemo(() => {
-        let result = sortedPosts;
-
-        if (selectedCategoryKeys) {
-            result = result.filter(post =>
-                selectedCategoryKeys.has(
-                    normalizeCategoryKey(post.category ?? DEFAULT_CATEGORY)
-                )
-            );
-        }
-
-        return result;
-    }, [sortedPosts, selectedCategoryKeys]);
+        if (!selectedCategoryKeys) return sortedPosts;
+        const matches = visiblePosts.filter(post =>
+            selectedCategoryKeys.has(normalizeCategoryKey(post.category ?? DEFAULT_CATEGORY))
+        );
+        return orderPosts(matches, currentOrder);
+    }, [sortedPosts, selectedCategoryKeys, visiblePosts, currentOrder]);
 
     // The API filters categories before its result limit. Filtering a truncated
     // response here could incorrectly hide matching posts in child categories.
@@ -282,6 +274,7 @@ export function useHomePostFilter({ posts, managedCategories }: UsePostFilterPro
         popularPosts,
         recommendedPosts,
         filteredPosts,
+        pinnedCount: searchActive ? 0 : currentOrder?.pinned ?? 0,
         categoryTree
     };
 }

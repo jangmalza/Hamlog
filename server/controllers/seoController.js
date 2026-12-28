@@ -1,5 +1,6 @@
 import { readPosts } from '../models/postModel.js';
 import { readProfile } from '../models/profileModel.js';
+import { publicOrders } from '../services/postOrderService.js';
 import { readCategories } from '../models/categoryModel.js';
 import { filterPublicPosts, findPublicPostBySlug } from '../utils/postVisibility.js';
 import { toPostSummaries } from '../utils/postSummaries.js';
@@ -300,6 +301,7 @@ export const injectPostMeta = async (req, res) => {
       route: 'post',
       profile: toPublicProfile(profile),
       posts: toPostSummaries(publicPosts),
+      orders: await publicOrders(publicPosts, categories),
       categories,
       post: toPostBootstrap(post, description),
       timeZone: SITE_TIME_ZONE,

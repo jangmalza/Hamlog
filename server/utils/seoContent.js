@@ -354,7 +354,7 @@ export const buildHomePrerenderContent = (profile, posts, description) => {
   const tagline = normalizeText(profile?.tagline) || siteName;
   const visibleDescription = normalizeText(profile?.description) || description;
   const postCount = Array.isArray(posts) ? posts.length : 0;
-  const recentPosts = sortPostsNewestFirst(posts).slice(0, 12);
+  const recentPosts = posts.slice(0, 12);
   const postItems = recentPosts.map((post) => {
     const publishedAt = toDateTime(post.publishedAt);
     const time = publishedAt
@@ -363,7 +363,7 @@ export const buildHomePrerenderContent = (profile, posts, description) => {
     return `<li class="prerender-post-item"><article><p class="prerender-post-meta">${time}</p><h3><a href="${escapeHtml(toPostHref(post.slug))}">${escapeHtml(post.title)}</a></h3><p>${escapeHtml(post.summary || '')}</p></article></li>`;
   }).join('');
 
-  return `<main class="public-site prerender-shell" data-prerendered="home"><header class="prerender-topbar"><div class="prerender-container"><a class="prerender-brand" href="/">${escapeHtml(siteName)}</a></div></header><div class="prerender-hero-band"><section class="prerender-container prerender-hero"><h1>${escapeHtml(tagline)}</h1><p>${escapeHtml(visibleDescription)}</p><dl><div><dt>글</dt><dd>${postCount}</dd></div></dl></section></div><div class="prerender-container"><section class="prerender-section" aria-labelledby="recent-posts-heading"><div class="prerender-section-heading"><h2 id="recent-posts-heading">최근 글</h2><span>${postCount}편</span></div>${postItems ? `<ul class="prerender-post-grid">${postItems}</ul>` : '<p class="prerender-empty">아직 공개된 글이 없습니다.</p>'}</section></div></main>`;
+  return `<main class="public-site prerender-shell" data-prerendered="home"><header class="prerender-topbar"><div class="prerender-container"><a class="prerender-brand" href="/">${escapeHtml(siteName)}</a></div></header><div class="prerender-hero-band"><section class="prerender-container prerender-hero"><h1>${escapeHtml(tagline)}</h1><p>${escapeHtml(visibleDescription)}</p><dl><div><dt>글</dt><dd>${postCount}</dd></div></dl></section></div><div class="prerender-container"><section class="prerender-section" aria-labelledby="recent-posts-heading"><div class="prerender-section-heading"><h2 id="recent-posts-heading">전체 글</h2><span>${postCount}편</span></div>${postItems ? `<ul class="prerender-post-grid">${postItems}</ul>` : '<p class="prerender-empty">아직 공개된 글이 없습니다.</p>'}</section></div></main>`;
 };
 
 export const buildPostPrerenderContent = (post, profile, publicPosts, description, baseUrl) => {

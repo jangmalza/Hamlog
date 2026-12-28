@@ -8,6 +8,7 @@ interface AdminLocationUpdates {
   post?: string | null;
   list?: Record<string, string | undefined>;
   history?: boolean;
+  ordering?: boolean;
 }
 
 interface AdminLocationOptions {
@@ -20,6 +21,8 @@ export const useAdminRouteState = () => {
   const activeSection = parseAdminSection(sectionParam);
   const activeId = activeSection === 'posts' ? searchParams.get('post') : null;
   const editing = activeSection === 'posts' && Boolean(activeId || searchParams.get('new') === '1');
+
+  const ordering = activeSection === 'posts' && !editing && searchParams.get('order') === '1';
 
   const updateAdminLocation = useCallback((
     updates: AdminLocationUpdates,
@@ -43,7 +46,10 @@ export const useAdminRouteState = () => {
         next.delete('post');
         next.delete('new');
         next.delete('history');
+        next.delete('order');
       }
+      if (updates.ordering) next.set('order', '1');
+      else if (updates.ordering === false) next.delete('order');
       if (updates.post !== undefined) {
         if (updates.post) {
           next.set('post', updates.post);
@@ -70,6 +76,7 @@ export const useAdminRouteState = () => {
   return {
     activeId,
     editing,
+    ordering,
     activeSection,
     updateAdminLocation
   };

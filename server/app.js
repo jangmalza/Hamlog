@@ -12,6 +12,10 @@ import { authenticateToken } from './middleware/auth.js';
 import { resolveCorsOptions, resolveTrustProxy } from './config/security.js';
 import { readProfile } from './models/profileModel.js';
 import { readCategories } from './models/categoryModel.js';
+import { publicOrders } from './services/postOrderService.js';
+import { orderPosts, categoryScope } from './utils/postOrder.js';
+import { getSearchCategoryKeys } from './utils/postSearch.js';
+import { normalizeCategoryKey } from './utils/normalizers/categoryNormalizers.js';
 import { getAllPostsService } from './services/postService.js';
 
 // Routers
@@ -98,7 +102,7 @@ const buildHomeSchema = (profile, baseUrl, description) => JSON.stringify({
     inLanguage: 'ko-KR'
 }).replace(/</g, '\\u003c');
 
-const injectHomeSeoMeta = (html, profile, posts = [], categories = []) => {
+const injectHomeSeoMeta = (html, profile, posts, categories, orders, categoryName) => {
     const baseUrl = resolveSiteBaseUrl(profile);
     const title = formatHomeTitle(profile);
     const description = resolveHomeDescription(profile);
@@ -187,12 +191,17 @@ const injectHomeSeoMeta = (html, profile, posts = [], categories = []) => {
         `<script type="application/ld+json">${schema}</script>`
     );
 
+    const selected = categoryName && categories.find(c => normalizeCategoryKey(c.name) === normalizeCategoryKey(categoryName));
+    const keys = selected && getSearchCategoryKeys(categories, selected.id);
+    const listing = keys ? posts.filter(post => keys.has(normalizeCategoryKey(post.category))) : posts;
+    const scope = selected ? categoryScope(selected.id) : 'home';
     nextHtml = injectAppRootContent(
         nextHtml,
-        buildHomePrerenderContent(profile, posts, description)
+        buildHomePrerenderContent(profile, orderPosts(listing, orders[scope]), description)
     );
     nextHtml = injectJsonData(nextHtml, 'hamlog-bootstrap', {
         route: 'home',
+        orders,
         profile: toPublicProfile(profile),
         posts,
         categories,
@@ -213,7 +222,8 @@ const injectHomeAppShell = async (req, res, next) => {
             getAllPostsService(false, true),
             readCategories()
         ]);
-        res.send(injectHomeSeoMeta(html, profile, postsResult.data, categories));
+        const orders = await publicOrders(postsResult.data, categories);
+        res.send(injectHomeSeoMeta(html, profile, postsResult.data, categories, orders, req.query.category));
     } catch (error) {
         next(error);
     }
