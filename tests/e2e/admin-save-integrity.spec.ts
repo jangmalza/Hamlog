@@ -287,58 +287,64 @@ test('a failed profile load shows the reload screen instead of an editable place
   expect(saves).toHaveLength(0);
 });
 
-for (const { siteUrl, reply } of [
-  { siteUrl: 'https://lost-reply.example/', reply: 'lost' },
-  { siteUrl: 'https://lost-reply.example /', reply: 'lost' },
-  { siteUrl: 'https://lost-reply.example /', reply: 'received' }
-] as const) test(`a profile save that reached the server is recognised against what it stored, its reply ${reply} (site URL ${JSON.stringify(siteUrl)})`, async ({ page }) => {
-  await login(page);
-  const readProfile = () => page.evaluate(async () => (
-    (await (await fetch('/api/profile', { credentials: 'include' })).json()).profile as Record<string, unknown>
-  ));
-  const original = await readProfile();
-  try {
-    await page.goto('/admin?section=profile', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByLabel('블로그 이름', { exact: true })).toHaveValue(String(original.title));
-    // Input the server stores in its own form: trimmed, without the trailing
-    // slash (or the spaces among trailing slashes).
-    await page.getByLabel(/^사이트 주소/).fill(siteUrl);
-    await page.getByLabel(/^태그라인/).fill('  응답을 잃은 태그라인  ');
-    if (reply === 'lost') {
-      await page.route('**/api/profile', async route => {
-        if (route.request().method() !== 'PUT') return route.fallback();
-        // The save reaches the server, which stores it; the reply is lost on the way back.
-        await route.fetch();
-        await route.abort('failed');
-      });
-    }
-    const save = page.getByRole('button', { name: '소개 저장', exact: true });
-    await save.click();
-    await expect(save).toBeEnabled();
-    if (reply === 'received') await expect(page.getByText('자기소개 정보가 저장되었습니다.', { exact: false })).toBeVisible();
-    await page.unroute('**/api/profile');
-    const stored = await readProfile();
-    expect(stored.siteUrl).toBe('https://lost-reply.example');
-    expect(stored.tagline).toBe('응답을 잃은 태그라인');
-    await page.getByLabel('역할', { exact: true }).fill('응답을 잃은 뒤 입력한 역할');
+test.describe('profile save and recovery', () => {
+  // These cases PUT and restore the same server-side profile. Keep them on
+  // one worker under --fully-parallel while retaining independent retries.
+  test.describe.configure({ mode: 'default' });
 
-    // The browser recognises the server's copy as what that save stored (or
-    // the copy its reply carried), and reopens the input typed after it on top.
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByLabel('역할', { exact: true })).toHaveValue('응답을 잃은 뒤 입력한 역할');
-    await expect(page.getByText('저장하지 않은 입력을 이 브라우저에서 다시 열었습니다.', { exact: false })).toBeVisible();
-    await expect(page.getByText('그사이 소개 정보가 바뀌어 열지 않았습니다.', { exact: false })).toHaveCount(0);
-  } finally {
-    await page.unroute('**/api/profile');
-    const restored = await page.evaluate(async profile => (await fetch('/api/profile', {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(profile)
-    })).ok, original);
-    expect(restored).toBe(true);
-    await page.evaluate(() => localStorage.removeItem('hamlog-admin-profile-draft'));
-  }
+  for (const { siteUrl, reply } of [
+    { siteUrl: 'https://lost-reply.example/', reply: 'lost' },
+    { siteUrl: 'https://lost-reply.example /', reply: 'lost' },
+    { siteUrl: 'https://lost-reply.example /', reply: 'received' }
+  ] as const) test(`a profile save that reached the server is recognised against what it stored, its reply ${reply} (site URL ${JSON.stringify(siteUrl)})`, async ({ page }) => {
+    await login(page);
+    const readProfile = () => page.evaluate(async () => (
+      (await (await fetch('/api/profile', { credentials: 'include' })).json()).profile as Record<string, unknown>
+    ));
+    const original = await readProfile();
+    try {
+      await page.goto('/admin?section=profile', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByLabel('블로그 이름', { exact: true })).toHaveValue(String(original.title));
+      // Input the server stores in its own form: trimmed, without the trailing
+      // slash (or the spaces among trailing slashes).
+      await page.getByLabel(/^사이트 주소/).fill(siteUrl);
+      await page.getByLabel(/^태그라인/).fill('  응답을 잃은 태그라인  ');
+      if (reply === 'lost') {
+        await page.route('**/api/profile', async route => {
+          if (route.request().method() !== 'PUT') return route.fallback();
+          // The save reaches the server, which stores it; the reply is lost on the way back.
+          await route.fetch();
+          await route.abort('failed');
+        });
+      }
+      const save = page.getByRole('button', { name: '소개 저장', exact: true });
+      await save.click();
+      await expect(save).toBeEnabled();
+      if (reply === 'received') await expect(page.getByText('자기소개 정보가 저장되었습니다.', { exact: false })).toBeVisible();
+      await page.unroute('**/api/profile');
+      const stored = await readProfile();
+      expect(stored.siteUrl).toBe('https://lost-reply.example');
+      expect(stored.tagline).toBe('응답을 잃은 태그라인');
+      await page.getByLabel('역할', { exact: true }).fill('응답을 잃은 뒤 입력한 역할');
+
+      // The browser recognises the server's copy as what that save stored (or
+      // the copy its reply carried), and reopens the input typed after it on top.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.getByLabel('역할', { exact: true })).toHaveValue('응답을 잃은 뒤 입력한 역할');
+      await expect(page.getByText('저장하지 않은 입력을 이 브라우저에서 다시 열었습니다.', { exact: false })).toBeVisible();
+      await expect(page.getByText('그사이 소개 정보가 바뀌어 열지 않았습니다.', { exact: false })).toHaveCount(0);
+    } finally {
+      await page.unroute('**/api/profile');
+      const restored = await page.evaluate(async profile => (await fetch('/api/profile', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profile)
+      })).ok, original);
+      expect(restored).toBe(true);
+      await page.evaluate(() => localStorage.removeItem('hamlog-admin-profile-draft'));
+    }
+  });
 });
 
 test('a link card loads its preview through the admin API client', async ({ page }) => {
