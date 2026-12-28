@@ -199,3 +199,13 @@ for (const [consumer, load] of [['express', expressRequire], ['body-parser', bod
     assert.doesNotThrow(() => qs.stringify({ items }, { arrayFormat: 'comma' }));
   });
 }
+
+test('Cheerio selectors use the updated DOM utilities and retain tag detection', async () => {
+  const dom = cssSelectRequire('domutils');
+  const current = require('domutils-current');
+  assert.equal(dom.findAll, current.findAll);
+  assert.equal(dom.textContent, current.textContent);
+  const { load } = await import('cheerio');
+  const $ = load('<article><p>첫 글</p><p>다음 글</p></article>');
+  assert.equal($('article > p').first().text(), '첫 글');
+});

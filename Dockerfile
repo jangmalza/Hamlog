@@ -5,6 +5,7 @@ WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
+COPY server/compat/domutils ./server/compat/domutils
 
 # Install dependencies
 RUN npm ci
