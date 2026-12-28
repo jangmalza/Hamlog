@@ -1,3 +1,4 @@
+import { cleanupPlan, inspectRegistry } from './manifests.mjs';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -36,7 +37,7 @@ export function plan(versions, live) {
       && digest.test(v.name), 'Invalid release metadata');
   }
   releases.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
-  // Never delete untagged platform manifests/attestations or custom tags.
+  // Candidates only. The manifest graph can still protect a tagged release.
   const remove = releases.slice(keep).filter(v => tags(v).length === 1 && !protectedImages.has(v.name));
   return { releases, remove, latest, current };
 }
@@ -53,6 +54,7 @@ async function github(suffix, method = 'GET') {
     headers: {
       Authorization: 'Bearer ' + process.env.GH_TOKEN,
       Accept: 'application/vnd.github+json',
+      'Cache-Control': 'no-cache',
       'User-Agent': 'hamlog-image-maintenance'
     }
   });
@@ -90,14 +92,33 @@ function report(line) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
 }
 
-export async function removeRelease(candidate, request = github) {
-  // Re-read by immutable version ID immediately before deletion. Reject any tag change.
-  const resource = '/' + candidate.id;
-  const fresh = await request(resource);
-  check(fresh.id === candidate.id && fresh.name === candidate.name &&
-    tags(fresh).length === 1 && releaseTag.test(tags(fresh)[0]) &&
-    tags(fresh)[0] === tags(candidate)[0], 'Version changed, stopping cleanup');
-  await request(resource, 'DELETE');
+function unchanged(a, b) {
+  return a && b && a.id === b.id && a.name === b.name &&
+    a.created_at === b.created_at && a.updated_at === b.updated_at &&
+    JSON.stringify([...tags(a)].sort()) === JSON.stringify([...tags(b)].sort());
+}
+
+// A new index can adopt an untagged image without changing that image's tags.
+// Recheck the entire inventory before each DELETE, then the candidate itself.
+// Digests are immutable, so an identical inventory preserves the verified graph.
+export async function applyCleanup(versions, live, manifests, now, {
+  request = github, health = liveTag, pause = sleep
+} = {}) {
+  const { remove } = cleanupPlan(versions, plan(versions, live).remove, manifests, now);
+  const remaining = new Map(versions.map(v => [v.id, v]));
+  for (const candidate of remove) {
+    const current = await inventory(request);
+    check(current.length === remaining.size && current.every(v => unchanged(v, remaining.get(v.id))),
+      'Package inventory changed, stopping cleanup');
+    check(await health() === live, 'Production changed during cleanup');
+    const resource = '/' + candidate.id;
+    const fresh = await request(resource);
+    check(unchanged(fresh, candidate), 'Version changed, stopping cleanup');
+    await request(resource, 'DELETE');
+    remaining.delete(candidate.id);
+    console.log('Removed', tags(candidate)[0] ?? candidate.name);
+    await pause(1200);
+  }
 }
 
 function docker(...args) {
@@ -136,25 +157,35 @@ async function main() {
   const apply = APPLY === 'true';
   const live = await liveTag();
   const versions = await inventory();
-  const { releases, remove, latest } = plan(versions, live);
+  const { releases, remove: expired, latest } = plan(versions, live);
+  const now = Date.now();
+  const manifests = OPERATION === 'cleanup' ? await inspectRegistry(versions) : null;
+  const { remove, exclusiveBytes } = manifests
+    ? cleanupPlan(versions, expired, manifests, now)
+    : { remove: [], exclusiveBytes: 0 };
   const tagList = v => tags(v).filter(t => releaseTag.test(t)).join(', ');
   report(`## ${OPERATION} · ${apply ? '실행' : '미리보기'}`);
   report(`운영 ${live} · latest ${tagList(latest) || latest.name} · 배포 이미지 ${releases.length}개`);
   report('');
-  report('| 태그 | 생성일 (UTC) | 정리 기준 |');
+  report('| 태그 | 생성일 (UTC) | 상태 |');
   report('| --- | --- | --- |');
   for (const v of releases) {
-    report(`| ${tagList(v)} | ${new Date(v.created_at).toISOString().slice(0, 10)} | ${remove.includes(v) ? '정리 대상' : '유지'} |`);
+    report(`| ${tagList(v)} | ${new Date(v.created_at).toISOString().slice(0, 10)} | ${manifests ? (remove.includes(v) ? '정리 대상' : '유지') : '롤백 가능'} |`);
   }
   if (OPERATION === 'cleanup') {
     check(!VERSION, 'Do not set version for cleanup');
-    report(`\n정리 대상 ${remove.length}개 · 유지 ${releases.length - remove.length}개`);
-    if (!apply) return;
-    for (const [index, candidate] of remove.entries()) {
-      if (index % 10 === 0) check(await liveTag() === live, 'Production changed during cleanup');
-      await removeRelease(candidate);
-      console.log('Removed', tagList(candidate));
-      await sleep(1200);
+    const untagged = versions.filter(v => !tags(v).length);
+    const orphaned = remove.filter(v => !tags(v).length);
+    report(`\n배포 버전 정리 대상 ${remove.length - orphaned.length}개 · 무태그 정리 대상 ${orphaned.length}/${untagged.length}개`);
+    report(`대상에만 있는 레이어 ${(exclusiveBytes / 1e9).toFixed(3)} GB (중복 제외, 실제 회수량과 다를 수 있음)`);
+    if (orphaned.length) {
+      report('\n<details><summary>무태그 정리 대상</summary>\n');
+      for (const v of orphaned) report(`- ${v.name} · ${new Date(v.created_at).toISOString().slice(0, 10)}`);
+      report('\n</details>');
+    }
+    if (apply) {
+      await applyCleanup(versions, live, manifests, now);
+      report(`삭제 완료 · ${remove.length}개`);
     }
     return;
   }
