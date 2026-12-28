@@ -92,24 +92,52 @@ function report(line) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
 }
 
+function formatBytes(bytes) {
+  if (bytes >= 1e9) return (bytes / 1e9).toFixed(3) + ' GB';
+  if (bytes >= 1e6) return (bytes / 1e6).toFixed(2) + ' MB';
+  if (bytes >= 1e3) return (bytes / 1e3).toFixed(2) + ' KB';
+  return bytes + ' B';
+}
+
+export function storageSummary(before, after, preview = false) {
+  const saved = before - after;
+  const percent = before ? (saved / before * 100).toFixed(2) : '0.00';
+  const label = preview ? '예상 ' : '';
+  return [
+    '',
+    '### GHCR 참조 용량 · ' + (preview ? '미리보기' : '정리 후 재조회'),
+    '',
+    `| 정리 전 용량 | 정리 후 ${label}용량 | ${label}확보 용량 | ${label}감소율 |`,
+    '| ---: | ---: | ---: | ---: |',
+    `| ${formatBytes(before)} | ${formatBytes(after)} | **${formatBytes(saved)}** | ${percent}% |`,
+    '',
+    '같은 다이제스트의 레이어는 한 번만 합산합니다. 확보 용량은 이미지가 참조하는 용량의 감소분이며, GHCR의 실제 디스크 회수량과 다를 수 있습니다.'
+  ].join('\n');
+}
+
 function unchanged(a, b) {
   return a && b && a.id === b.id && a.name === b.name &&
     a.created_at === b.created_at && a.updated_at === b.updated_at &&
     JSON.stringify([...tags(a)].sort()) === JSON.stringify([...tags(b)].sort());
 }
 
+async function verifyInventory(remaining, request) {
+  const current = await inventory(request);
+  check(current.length === remaining.size && current.every(v => unchanged(v, remaining.get(v.id))),
+    'Package inventory changed, stopping cleanup');
+  return current;
+}
+
 // A new index can adopt an untagged image without changing that image's tags.
 // Recheck the entire inventory before each DELETE, then the candidate itself.
 // Digests are immutable, so an identical inventory preserves the verified graph.
 export async function applyCleanup(versions, live, manifests, now, {
-  request = github, health = liveTag, pause = sleep
+  request = github, health = liveTag, pause = sleep, inspect = inspectRegistry
 } = {}) {
   const { remove } = cleanupPlan(versions, plan(versions, live).remove, manifests, now);
   const remaining = new Map(versions.map(v => [v.id, v]));
   for (const candidate of remove) {
-    const current = await inventory(request);
-    check(current.length === remaining.size && current.every(v => unchanged(v, remaining.get(v.id))),
-      'Package inventory changed, stopping cleanup');
+    await verifyInventory(remaining, request);
     check(await health() === live, 'Production changed during cleanup');
     const resource = '/' + candidate.id;
     const fresh = await request(resource);
@@ -118,6 +146,18 @@ export async function applyCleanup(versions, live, manifests, now, {
     remaining.delete(candidate.id);
     console.log('Removed', tags(candidate)[0] ?? candidate.name);
     await pause(1200);
+  }
+
+  // GHCR may take a moment to reflect the last DELETE. Retry only reads.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const current = await verifyInventory(remaining, request);
+      const refreshed = await inspect(current);
+      return cleanupPlan(current, [], refreshed, now).totalBytes;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await pause(3000);
+    }
   }
 }
 
@@ -160,9 +200,9 @@ async function main() {
   const { releases, remove: expired, latest } = plan(versions, live);
   const now = Date.now();
   const manifests = OPERATION === 'cleanup' ? await inspectRegistry(versions) : null;
-  const { remove, exclusiveBytes } = manifests
+  const { remove, totalBytes, exclusiveBytes } = manifests
     ? cleanupPlan(versions, expired, manifests, now)
-    : { remove: [], exclusiveBytes: 0 };
+    : { remove: [], totalBytes: 0, exclusiveBytes: 0 };
   const tagList = v => tags(v).filter(t => releaseTag.test(t)).join(', ');
   report(`## ${OPERATION} · ${apply ? '실행' : '미리보기'}`);
   report(`운영 ${live} · latest ${tagList(latest) || latest.name} · 배포 이미지 ${releases.length}개`);
@@ -177,15 +217,22 @@ async function main() {
     const untagged = versions.filter(v => !tags(v).length);
     const orphaned = remove.filter(v => !tags(v).length);
     report(`\n배포 버전 정리 대상 ${remove.length - orphaned.length}개 · 무태그 정리 대상 ${orphaned.length}/${untagged.length}개`);
-    report(`대상에만 있는 레이어 ${(exclusiveBytes / 1e9).toFixed(3)} GB (중복 제외, 실제 회수량과 다를 수 있음)`);
+    if (!apply) report(storageSummary(totalBytes, totalBytes - exclusiveBytes, true));
     if (orphaned.length) {
       report('\n<details><summary>무태그 정리 대상</summary>\n');
       for (const v of orphaned) report(`- ${v.name} · ${new Date(v.created_at).toISOString().slice(0, 10)}`);
       report('\n</details>');
     }
     if (apply) {
-      await applyCleanup(versions, live, manifests, now);
+      let afterBytes;
+      try {
+        afterBytes = await applyCleanup(versions, live, manifests, now);
+      } catch (error) {
+        report(`\n정리 전 용량 **${formatBytes(totalBytes)}** · 정리 또는 재조회 실패로 정리 후 용량과 확보 용량을 확인할 수 없습니다.`);
+        throw error;
+      }
       report(`삭제 완료 · ${remove.length}개`);
+      report(storageSummary(totalBytes, afterBytes));
     }
     return;
   }

@@ -141,9 +141,12 @@ export function cleanupPlan(versions, expiredReleases, manifests, now = Date.now
   }
   for (const name of byName.keys()) visit(name);
 
+  let totalBytes = 0;
   let exclusiveBytes = 0;
   for (const { size, owners } of layers.values()) {
+    totalBytes += size;
     if (owners.every(name => !roots.has(name))) exclusiveBytes += size;
   }
-  return { remove: order.reverse(), exclusiveBytes };
+  check(Number.isSafeInteger(totalBytes), 'Invalid total layer size');
+  return { remove: order.reverse(), totalBytes, exclusiveBytes };
 }
