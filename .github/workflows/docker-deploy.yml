@@ -1,9 +1,9 @@
 name: Docker Deploy
 
+# Mutations of latest, cleanup and rollback share one production queue.
 concurrency:
-  group: docker-deploy-${{ github.ref }}
-  # A newer push to the same PR replaces an older run; main releases never cancel.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'push' && 'hamlog-production' || format('pr-run-{0}', github.run_id) }}
+  queue: max
 
 on:
   push:
@@ -22,10 +22,11 @@ jobs:
 
   # Required check for PRs into main (the main branch ruleset refers to this job
   # name). It builds the production image and smoke-tests it without registry
-  # access; the build cache it writes lets the publish job reuse these exact layers.
+  # access. On main this overlaps CI and populates the publish job's cache.
   build-and-push:
-    needs: release-quality
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.release-quality.result == 'success') }}
+    concurrency:
+      group: docker-build-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -54,7 +55,8 @@ jobs:
           tags: hamlog-smoke:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # PR caches are scoped to the PR. Save shared layers on main only.
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,ignore-error=true' || '' }}
 
       - name: Smoke test Docker runtime
         run: bash scripts/smoke-docker.sh "hamlog-smoke:${{ github.sha }}"
@@ -64,8 +66,8 @@ jobs:
   # inside BuildKit, which never sees the registry login), and actions are pinned
   # to commit SHAs so a moved tag cannot run with the write token.
   publish:
-    needs: build-and-push
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [release-quality, build-and-push]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-quality.result == 'success' && needs.build-and-push.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

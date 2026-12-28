@@ -10,3 +10,9 @@ server/uploads
 test-results
 playwright-report
 .tmp
+docs
+tests
+README.md
+playwright.config.ts
+scripts/*
+!scripts/verify-data.js
