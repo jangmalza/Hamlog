@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 'cleanup 정리 대상 확인 · rollback 이전 이미지 선택'
+        description: 'cleanup 이전 배포·미사용 무태그 정리 · rollback 이전 이미지 선택'
         type: choice
         options:
           - cleanup
