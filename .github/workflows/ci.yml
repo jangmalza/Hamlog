@@ -5,67 +5,124 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  # PRs into main run the required `quality` check here. A push to main (a merged
-  # PR or a direct push by a repository admin) does not start this workflow on
-  # its own: docker-deploy.yml calls it on the pushed commit and publishes the
-  # image only if it passes.
   pull_request:
     branches: [ main ]
   workflow_dispatch:
   workflow_call:
 
-jobs:
-  quality:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
+permissions:
+  contents: read
 
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-
-      - name: Set up Node
-        uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
+      - run: npm ci --no-audit
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=low
+      - run: npm run lint
+      - run: npm test
 
-      - name: Lint
-        run: npm run lint
+  # Build once. Direct-page and hydration tests need the same dist/.vite
+  # manifest and assets on every shard, including on partial job re-runs.
+  web-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit
+      - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-dist
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
 
-      - name: Test
-        run: npm run test
-
-      - name: Build
-        run: npm run build
-
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-
+  browser:
+    needs: web-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: web-dist
+          path: dist
+      - name: Restore Chromium headless shell
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: browser-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+      - name: Check browser and install missing system libraries
+        run: |
+          test -s dist/.vite/manifest.json
+          npx playwright install --only-shell chromium
+          if ! node --input-type=module -e "import {chromium} from 'playwright'; const b = await chromium.launch(); await b.close()"; then
+            npx playwright install-deps chromium
+          fi
+      - name: Cache the browser once per revision
+        if: matrix.shard == 1 && steps.browser-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
       - name: E2E Test
-        run: npm run test:e2e
-
+        run: npm run test:e2e -- --fully-parallel --workers=2 --shard=${{ matrix.shard }}/4
       - name: Verify E2E data integrity
         env:
           HAMLOG_DATA_DIR: .tmp/e2e/data
           HAMLOG_REQUIRE_DATA: 'true'
         run: npm run verify:data
-
       - name: Upload Playwright artifacts
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: playwright-artifacts-${{ github.run_attempt }}
+          name: playwright-artifacts-${{ matrix.shard }}-${{ github.run_attempt }}
           path: |
             playwright-report/
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Keep the required check name. A skipped, cancelled or failed dependency
+  # must never give this PR or a reusable release workflow a green gate.
+  quality:
+    if: always()
+    needs: [checks, web-build, browser]
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: Require every check and shard
+        env:
+          PASSED: ${{ needs.checks.result == 'success' && needs.web-build.result == 'success' && needs.browser.result == 'success' }}
+        run: test "$PASSED" = true

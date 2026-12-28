@@ -1,0 +1,58 @@
+name: GHCR maintenance
+
+on:
+  schedule:
+    - cron: '17 19 * * 6' # Sunday 04:17 KST
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'cleanup 정리 대상 확인 · rollback 이전 이미지 선택'
+        type: choice
+        options:
+          - cleanup
+          - rollback
+        default: cleanup
+        required: true
+      version:
+        description: '롤백할 이미지 태그 (예시 sha-42ae452). 비우면 목록만 표시'
+        type: string
+        required: false
+      apply:
+        description: '실제 실행 (체크하지 않으면 미리보기)'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: hamlog-production
+  queue: max
+
+jobs:
+  images:
+    if: github.ref == 'refs/heads/main' && github.repository == 'jangmalza/Hamlog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Log in for rollback
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'rollback' && inputs.apply
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Inspect and manage release images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          OPERATION: ${{ inputs.operation || 'cleanup' }}
+          VERSION: ${{ inputs.version }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: node .github/scripts/images.mjs

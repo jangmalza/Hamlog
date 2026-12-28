@@ -1,5 +1,5 @@
-# Build Stage
-FROM node:24-alpine AS builder
+# Both branches share the lockfile layer. Source changes do not invalidate runtime dependencies.
+FROM node:24-alpine AS dependencies
 
 WORKDIR /app
 
@@ -8,16 +8,18 @@ COPY package*.json ./
 COPY server/compat/domutils ./server/compat/domutils
 
 # Install dependencies
-RUN npm ci
+RUN npm ci --no-audit
+
+FROM dependencies AS production-deps
+RUN npm prune --omit=dev --no-audit
+
+FROM dependencies AS builder
 
 # Copy source code
 COPY . .
 
 # Build frontend
 RUN npm run build
-
-# Keep only runtime dependencies for the production image
-RUN npm prune --omit=dev
 
 # Production Stage
 FROM node:24-alpine
@@ -29,7 +31,7 @@ ENV NODE_ENV=production
 
 # Copy built assets and server code from builder
 COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/scripts/verify-data.js ./scripts/verify-data.js
