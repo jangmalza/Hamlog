@@ -295,3 +295,15 @@
   .home-meta { gap: 4px 9px; margin-top: 7px; }
   .home-meta time { padding-left: 9px; }
 }
+
+.home-pinned {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 2px 6px;
+  vertical-align: 2px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+}

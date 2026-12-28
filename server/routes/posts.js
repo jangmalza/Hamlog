@@ -1,4 +1,5 @@
 import express from 'express';
+import { postOrder } from '../controllers/postOrder.js';
 import { getManagementPage, getManagementPost } from '../controllers/postManagement.js';
 import {
   getPosts,
@@ -26,6 +27,8 @@ import {
 const router = express.Router();
 
 router.get('/', attachOptionalUser, getPosts);
+router.get('/manage/order', authenticateToken, postOrder);
+router.put('/manage/order', authenticateToken, requireTrustedOrigin, ...adminContentBodyParsers, postOrder);
 router.get('/manage/list', authenticateToken, getManagementPage);
 router.get('/manage/item/:id', authenticateToken, getManagementPost);
 router.get('/trash/list', authenticateToken, getTrash);

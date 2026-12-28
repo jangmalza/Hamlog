@@ -74,7 +74,7 @@
   --border-strong: rgba(229, 234, 243, 0.28);
 }
 
-:root[data-theme="light"] :is(.home-page, .category-workspace, .writing-workspace, [data-prerendered="home"]) {
+:root[data-theme="light"] :is(.home-page, .order-workspace, .category-workspace, .writing-workspace, [data-prerendered="home"]) {
   --accent: #484848;
   --accent-strong: #232323;
   --accent-soft: #dedede;

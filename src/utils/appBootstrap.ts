@@ -1,3 +1,4 @@
+import type { PostOrders } from '../../server/utils/postOrder.js';
 import type { Post, SiteMeta } from '../types/blog';
 import type { Category } from '../types/category';
 import { configureSiteTimeZone } from './siteTime';
@@ -5,6 +6,7 @@ import { configureSiteTimeZone } from './siteTime';
 interface BootstrapBase {
   profile: SiteMeta;
   posts: Post[];
+  orders?: PostOrders;
   categories: Category[];
   // Present when the site URL is configured (profile or SITE_URL).
   siteUrl?: string;

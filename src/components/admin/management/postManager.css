@@ -157,3 +157,9 @@ li .pm-title { gap: 15px; color: var(--text); }
   .pm-foot .pm-icon { min-width: 34px; }
   .pm-head .pm-primary, .pm-head .pm-button { padding: 0 8px; }
 }
+
+@media (max-width: 440px) {
+  .post-manager .pm-head { gap: 6px; }
+  .pm-head h1 { flex-basis: 100%; margin-bottom: 4px; }
+  .post-manager .pm-head button { flex: 1 0 auto; padding-inline: 6px; }
+}

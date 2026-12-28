@@ -1,3 +1,4 @@
+import type { PostOrders } from '../../server/utils/postOrder.js';
 import { create } from 'zustand';
 import type { Post, PostInput } from '../data/blogData';
 import type { UpdatePostInput } from '../api/postApi';
@@ -12,6 +13,7 @@ import { appBootstrapData } from '../utils/appBootstrap';
 
 interface PostState {
   posts: Post[];
+  orders: PostOrders;
   loading: boolean;
   error: string | null;
   fetchError: string | null;
@@ -20,7 +22,7 @@ interface PostState {
   // A single confirmed mutation verifies only its own document, not the list.
   fullPostIds: string[];
   loadedEditorId?: string;
-  invalidateEditorIndex: () => void;
+  invalidateEditorIndex: (orders?: PostOrders) => void;
   fetchPosts: (mode?: 'summary' | 'full', editorId?: string) => Promise<void>;
   addPost: (post: PostInput) => Promise<Post>;
   updatePost: (id: string, post: UpdatePostInput) => Promise<Post>;
@@ -54,6 +56,7 @@ export const usePostStore = create<PostState>((set, get) => {
 
   return {
   posts: initialPosts,
+  orders: appBootstrapData?.orders ?? {},
   loading: false,
   error: null,
   fetchError: null,
@@ -61,9 +64,9 @@ export const usePostStore = create<PostState>((set, get) => {
   loadedMode: hasBootstrapPosts ? 'summary' : 'none',
   fullPostIds: [],
 
-  invalidateEditorIndex: () => {
+  invalidateEditorIndex: (orders = get().orders) => {
     contentGeneration += 1;
-    set({ loadedMode: 'none', fullPostIds: [], loadedEditorId: undefined, fetchError: null, loading: pendingWrites > 0 });
+    set({ orders, loadedMode: 'none', fullPostIds: [], loadedEditorId: undefined, fetchError: null, loading: pendingWrites > 0 });
   },
 
   fetchPosts: async (mode = 'full', editorId) => {
@@ -75,12 +78,12 @@ export const usePostStore = create<PostState>((set, get) => {
     const sequence = ++readSequence;
     set({ loading: true, error: null, fetchError: null });
     try {
-      const posts = await fetchPostsRequest(mode === 'summary', editorId);
+      const { posts, orders = {} } = await fetchPostsRequest(mode === 'summary', editorId);
       // A list requested before a save/delete/restore is not authoritative after
       // that mutation. It must not resurrect a deletion or erase a new post.
       if (generation !== contentGeneration || sequence !== readSequence) return;
       set({
-        posts,
+        posts, orders,
         loading: pendingWrites > 0,
         hasLoaded: true,
         loadedMode: mode,

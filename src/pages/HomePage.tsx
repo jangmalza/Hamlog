@@ -18,6 +18,7 @@ const HomePage = () => {
     const {
         profile,
         managedCategories,
+        orders,
         posts,
         loading,
         error,
@@ -47,8 +48,9 @@ const HomePage = () => {
         popularPosts,
         recommendedPosts,
         filteredPosts,
+        pinnedCount,
         categoryTree
-    } = useHomePostFilter({ posts, managedCategories });
+    } = useHomePostFilter({ posts, managedCategories, orders });
 
     const homeTitle = formatHomeTitle(profile);
     const homeDescription = profile.description?.trim() || DEFAULT_SITE_DESCRIPTION;
@@ -120,6 +122,8 @@ const HomePage = () => {
                         popularPosts={popularPosts}
                         recommendedPosts={recommendedPosts}
                         filteredPosts={filteredPosts}
+                        pinnedCount={pinnedCount}
+                        featuredPins={orders.featured?.pinned ?? 0}
                         categoryTree={categoryTree}
                         selectedCategory={selectedCategory}
                         selectedTag={selectedTag}
