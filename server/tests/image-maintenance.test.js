@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanupPlan, inspectRegistry } from '../../.github/scripts/manifests.mjs';
 import { createHash } from 'node:crypto';
-import { applyCleanup, inventory, plan, promote, rollbackTarget } from '../../.github/scripts/images.mjs';
+import { applyCleanup, inventory, plan, promote, rollbackTarget, storageSummary } from '../../.github/scripts/images.mjs';
 
 const tag = id => 'sha-' + id.toString(16).padStart(7, '0');
 const version = (id, tags = [tag(id)]) => ({
@@ -95,6 +95,7 @@ test('preserves the entire live, latest, rollback and custom-tag graphs includin
   const result = analyze(versions, manifests);
   assert.deepEqual(result.remove.map(v => v.id).sort((a, b) => a - b), [4, 26, 27]);
   assert.ok(result.remove.indexOf(versions[3]) < result.remove.findIndex(v => v.id === 26));
+  assert.equal(result.totalBytes, 200);
   assert.equal(result.exclusiveBytes, 100);
 });
 
@@ -170,7 +171,8 @@ test('cleanup checks the full inventory, health and version ID before each delet
       return fresh;
     };
     const run = () => applyCleanup(entries, tag(1), manifests, now, {
-      request, health: async () => scenario === 'new live' ? tag(2) : tag(1), pause: async () => {}
+      request, health: async () => scenario === 'new live' ? tag(2) : tag(1), pause: async () => {},
+      inspect: async () => manifests
     });
     if (scenario === 'none') {
       await run();
@@ -180,4 +182,61 @@ test('cleanup checks the full inventory, health and version ID before each delet
       assert.deepEqual(deleted, []);
     }
   }
+});
+
+test('storage summary distinguishes estimates from measured results and handles zero usage', () => {
+  const preview = storageSummary(11696106385, 716170660, true);
+  assert.match(preview, /미리보기/);
+  assert.match(preview, /예상 확보 용량/);
+  assert.match(preview, /11\.696 GB \| 716\.17 MB \| \*\*10\.980 GB\*\* \| 93\.88%/);
+  const measured = storageSummary(0, 0);
+  assert.match(measured, /정리 후 재조회/);
+  assert.doesNotMatch(measured, /예상|NaN|Infinity/);
+  assert.match(measured, /0 B \| 0 B \| \*\*0 B\*\* \| 0\.00%/);
+});
+
+test('cleanup re-reads remaining manifests and retries stale reads without replaying a deletion', async () => {
+  const orphan = untagged(2);
+  const entries = [root, orphan];
+  const manifests = graph({ 1: image(501, 502), 2: image(502, 503, 503) });
+  const { totalBytes, exclusiveBytes } = analyze(entries, { 1: image(501, 502), 2: image(502, 503, 503) });
+  assert.equal(totalBytes, 300);
+  assert.equal(exclusiveBytes, 100);
+  let reads = 0;
+  let deletes = 0;
+  let inspections = 0;
+  const after = await applyCleanup(entries, tag(1), manifests, now, {
+    health: async () => tag(1),
+    pause: async () => {},
+    request: async (path, method) => {
+      if (path.startsWith('?')) return ++reads < 3 ? entries : [root];
+      assert.equal(path, '/2');
+      if (method === 'DELETE') deletes++;
+      return orphan;
+    },
+    inspect: async current => {
+      inspections++;
+      assert.deepEqual(current, [root]);
+      return graph({ 1: image(501, 502) });
+    }
+  });
+  assert.equal(deletes, 1);
+  assert.equal(reads, 3);
+  assert.equal(inspections, 1);
+  assert.equal(after, 200);
+  assert.equal(totalBytes - after, exclusiveBytes);
+});
+
+test('no-op cleanup still measures usage and does not substitute a prediction on read failure', async () => {
+  const manifests = graph({ 1: image(123) });
+  const request = async (path, method) => {
+    assert.ok(path.startsWith('?'));
+    assert.notEqual(method, 'DELETE');
+    return [root];
+  };
+  const options = { request, pause: async () => {}, inspect: async () => manifests };
+  assert.equal(await applyCleanup([root], tag(1), manifests, now, options), 100);
+  await assert.rejects(applyCleanup([root], tag(1), manifests, now, {
+    ...options, inspect: async () => { throw new Error('Registry unavailable'); }
+  }), /Registry unavailable/);
 });
