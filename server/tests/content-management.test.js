@@ -186,8 +186,13 @@ test('authenticated content routes persist posts and categories', async () => {
     assert.deepEqual(createPostResponse.body.contentJson, sampleContentJson);
     assert.equal(createPostResponse.body.contentHtml, '<h1>Heading</h1><p>Body copy</p>');
 
+    const categoryVersion = async () => {
+        const { body } = await request(app).get('/api/categories/manage').set('Cookie', cookies).expect(200);
+        return JSON.stringify(body.version);
+    };
     const updateCategoryResponse = await withTrustedOrigin(request(app)
         .patch(`/api/categories/${encodeURIComponent(createdCategory.id)}`)
+        .set('If-Match', await categoryVersion())
         .set('Cookie', cookies))
         .send({ name: 'Platform' });
 
@@ -219,6 +224,7 @@ test('authenticated content routes persist posts and categories', async () => {
 
     const deleteCategoryResponse = await withTrustedOrigin(request(app)
         .delete(`/api/categories/${encodeURIComponent(createdCategory.id)}`)
+        .set('If-Match', await categoryVersion())
         .set('Cookie', cookies));
 
     assert.equal(deleteCategoryResponse.status, 200);
@@ -1857,4 +1863,71 @@ test('home page replaces the legacy avatar favicon with the lightweight static f
         response.text,
         /<link rel="apple-touch-icon" href="https:\/\/blog\.example\.test\/favicon\.svg" \/>/
     );
+});
+
+test('category manager guards concurrent writes, preserves private edits and moves direct assignments only', async () => {
+    await request(app).get('/api/categories/manage').expect(401);
+    const cookies = await loginAsAdmin();
+    const snapshot = async () => (await request(app).get('/api/categories/manage').set('Cookie', cookies).expect(200)).body;
+    const change = (method, path, version, data) => withTrustedOrigin(request(app)[method]('/api/categories' + path)
+        .set('Cookie', cookies).set('If-Match', JSON.stringify(version))).send(data);
+    const add = async (name, parentId) => (await change('post', '', (await snapshot()).version, { name, parentId }).expect(201)).body.category;
+    const a = await add('AWS');
+    const b = await add('클라우드');
+    const child = await add('컴퓨팅', a.id);
+    const c = await add('서버');
+    const create = async (slug, category) => (await withTrustedOrigin(request(app).post('/api/posts').set('Cookie', cookies))
+        .send({ title: slug, category, status: 'published', slug, tags: [], contentHtml: '<p>공개 본문</p>' }).expect(201)).body;
+    const original = await create('first', a.name);
+    await create('child', child.name);
+    await create('another', c.name);
+    const saved = (await withTrustedOrigin(request(app).put('/api/posts/' + original.id).set('Cookie', cookies))
+        .send({ expectedUpdatedAt: original.updatedAt, editAction: 'save', title: '비공개 수정본' }).expect(200)).body;
+    const before = await snapshot();
+    assert.equal(before.posts.find(post => post.id === original.id).hasEdit, true);
+    assert.equal(before.posts.some(post => 'contentHtml' in post || 'contentJson' in post), false);
+    await withTrustedOrigin(request(app).patch('/api/categories/' + a.id).set('Cookie', cookies))
+        .send({ name: 'stale' }).expect(428);
+    const renamed = (await change('patch', '/' + a.id, before.version, { name: 'Aws' }).expect(200)).body;
+    assert.equal(renamed.categories.find(item => item.id === a.id).name, 'Aws');
+    assert.equal(renamed.posts.find(item => item.id === original.id).category, 'Aws');
+    await change('patch', '/' + a.id, before.version, { name: 'stale' }).expect(409);
+    await change('delete', '/' + a.id, before.version).expect(409);
+    const read = async () => (await request(app).get('/api/posts').query({ editor: original.id })
+        .set('Cookie', cookies).expect(200)).body.posts.find(post => post.id === original.id);
+    let post = await read();
+    assert.equal(post.editDraft.title, '비공개 수정본');
+    assert.ok(Date.parse(post.updatedAt) > Date.parse(saved.updatedAt));
+    await withTrustedOrigin(request(app).put('/api/posts/' + original.id).set('Cookie', cookies))
+        .send({ expectedUpdatedAt: saved.updatedAt, editAction: 'save', title: '덮어쓰기' }).expect(409);
+    await change('post', '/transfer', renamed.version, { mode: 'merge', sourceIds: [a.id], targetId: child.id }).expect(400);
+    const move = (await change('post', '/transfer', renamed.version, {
+        mode: 'move', sourceIds: [a.id, c.id], targetId: b.id
+    }).expect(200)).body;
+    assert.equal(move.reassignedCount, 2);
+    assert.equal(move.posts.find(p => p.title === 'child').category, child.name);
+    assert.ok(move.categories.some(item => item.id === a.id));
+    post = await read();
+    assert.equal(post.editDraft.category, b.name);
+    assert.equal(post.category, b.name);
+    const merged = (await change('post', '/transfer', move.version, {
+        mode: 'merge', sourceIds: [a.id, b.id], targetId: c.id
+    }).expect(200)).body;
+    assert.equal(merged.categories.find(item => item.id === child.id).parentId, c.id);
+    assert.ok(!merged.categories.some(item => [a.id, b.id].includes(item.id)));
+    post = await read();
+    assert.equal(post.editDraft.category, c.name);
+    assert.equal(post.editDraft.title, '비공개 수정본');
+    const removed = (await change('delete', '/' + c.id + '?targetId=' + child.id, merged.version).expect(200)).body;
+    assert.equal(removed.categories.find(item => item.id === child.id).parentId, null);
+    post = await read();
+    assert.equal(post.editDraft.title, '비공개 수정본');
+    assert.equal(post.editDraft.category, child.name);
+    const visible = (await request(app).get('/api/posts/first').expect(200)).body;
+    assert.equal(visible.title, original.title);
+    assert.equal(visible.category, child.name);
+    assert.equal(visible.editDraft, undefined);
+    const fallback = removed.categories.find(item => item.name === '미분류');
+    await change('patch', '/' + fallback.id, removed.version, { name: 'default' }).expect(400);
+    await change('post', '/transfer', removed.version, { mode: 'merge', sourceIds: [fallback.id], targetId: child.id }).expect(400);
 });

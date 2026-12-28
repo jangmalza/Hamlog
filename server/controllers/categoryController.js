@@ -1,142 +1,88 @@
+import { isPostPublicVisible } from '../utils/postVisibility.js';
+import { createHash } from 'node:crypto';
+import { readCategories } from '../models/categoryModel.js';
 import {
-    readCategories
-} from '../models/categoryModel.js';
-import {
-    createCategory,
-    removeCategory,
-    updateCategory,
-    reorderCategories as reorderCategoriesService
+  createCategoryUnlocked, removeCategoryUnlocked, reorderCategoriesUnlocked,
+  transferCategoriesUnlocked, updateCategoryUnlocked
 } from '../services/categoryService.js';
+import { getAllPostsService } from '../services/postService.js';
+import { runWithDataStoreLock } from '../utils/storeLock.js';
 
-export const getCategories = async (req, res) => {
-    try {
-        const categories = await readCategories();
-        res.json({ categories, total: categories.length });
-    } catch (error) {
-        console.error('Failed to fetch categories', error);
-        res.status(500).json({ message: '카테고리를 불러오지 못했습니다.' });
-    }
+export async function getCategories(_req, res) {
+  try {
+    const categories = await readCategories();
+    res.json({ categories, total: categories.length });
+  } catch (error) {
+    console.error('Failed to fetch categories', error);
+    res.status(500).json({ message: '카테고리를 불러오지 못했습니다.' });
+  }
+}
+
+// Private, body-free snapshot. Version both the tree and the assignments shown
+// in the confirmation dialog, so new posts cannot silently join a bulk edit.
+async function snapshot() {
+  const categories = await readCategories();
+  const result = await getAllPostsService(true, false, '');
+  const posts = result.data.map(post => ({
+    id: post.id, publishedAt: post.publishedAt, status: post.status, scheduledAt: post.scheduledAt,
+    title: post.editDraft?.title ?? post.title,
+    category: post.editDraft?.category ?? post.category,
+    originalCategory: post.category, published: isPostPublicVisible(post), hasEdit: Boolean(post.editDraft)
+  }));
+  const version = createHash('sha256').update(JSON.stringify([categories, posts])).digest('hex');
+  return { categories, posts, version };
+}
+
+export async function getCategoryManagement(_req, res) {
+  try {
+    res.set('Cache-Control', 'no-store').json(await runWithDataStoreLock(snapshot));
+  } catch (error) {
+    console.error('Failed to read category assignments', error);
+    res.status(500).json({ message: '카테고리와 관련 글을 불러오지 못했습니다.' });
+  }
+}
+
+const problems = {
+  name_required: '카테고리 이름을 입력해 주세요.',
+  duplicate: '이미 존재하는 카테고리입니다.',
+  default: '미분류는 이름과 위치를 바꿀 수 없습니다.',
+  parent_default: '미분류를 상위 카테고리로 지정할 수 없습니다.',
+  parent_not_found: '상위 카테고리를 찾을 수 없습니다.',
+  cycle: '하위 카테고리로 이동할 수 없습니다.',
+  self_parent: '자기 자신을 상위 카테고리로 지정할 수 없습니다.'
 };
 
-export const createCategoryController = async (req, res) => {
+function mutation(action, creating = false) {
+  return async (req, res) => {
+    const expected = req.get('If-Match');
+    if (!expected && !creating) return res.status(428).json({ message: '카테고리 목록을 먼저 새로고침해 주세요.' });
     try {
-        const { name, parentId } = req.body ?? {};
-
-        const result = await createCategory(name, parentId);
-
-        if (!result.created) {
-            switch (result.reason) {
-                case 'name_required':
-                    return res.status(400).json({ message: '카테고리 이름이 필요합니다.' });
-                case 'duplicate':
-                    return res.status(409).json({ message: '이미 존재하는 카테고리입니다.' });
-                case 'parent_not_found':
-                    return res.status(400).json({ message: '상위 카테고리를 찾을 수 없습니다.' });
-                case 'parent_default':
-                    return res.status(400).json({ message: '기본 카테고리는 상위로 지정할 수 없습니다.' });
-                default:
-                    return res.status(400).json({ message: '카테고리 생성에 실패했습니다.' });
-            }
+      await runWithDataStoreLock(async () => {
+        if (expected && expected !== JSON.stringify((await snapshot()).version)) {
+          return res.status(409).json({ message: '다른 탭에서 카테고리나 관련 글이 변경됐습니다. 새로고침 후 다시 확인해 주세요.' });
         }
-
-        res.status(201).json({ categories: result.categories });
+        const result = await action(req, req.body ?? {});
+        if (!result.created && !result.updated && !result.removed) {
+          const status = result.reason === 'duplicate' ? 409 : result.reason === 'not_found' ? 404 : 400;
+          return res.status(status).json({ message: problems[result.reason] || '선택한 카테고리와 이동 위치를 다시 확인해 주세요.' });
+        }
+        res.set('Cache-Control', 'no-store').status(creating ? 201 : 200).json({ ...result, ...await snapshot() });
+      });
     } catch (error) {
-        console.error('Failed to create category', error);
-        res.status(500).json({ message: '카테고리 생성에 실패했습니다.' });
+      console.error('Failed to change categories', error);
+      res.status(500).json({ message: '변경 결과를 확인할 수 없습니다. 새로고침 후 다시 확인해 주세요.' });
     }
-};
+  };
+}
 
-export const deleteCategory = async (req, res) => {
-    try {
-        const { name } = req.params;
-        // Logic moved to service, which supports ID or Name
-        const result = await removeCategory(name);
-
-        if (!result.removed) {
-            // If not removed, it might be not found or default
-            // The service currently returns { removed: false } for both "not found" and "default".
-            // We can infer or check explicitly if needed, but for now generic error 400 or 404.
-            // Looking at service: it returns removed: false if target not found OR if target is default.
-            // We can assume user tried to delete default or invalid category.
-            return res.status(400).json({ message: '카테고리를 삭제할 수 없습니다. (기본 카테고리거나 존재하지 않음)' });
-        }
-
-        res.json({
-            categories: result.categories,
-            reassignedCount: result.reassignedCount,
-            reparentedCount: result.reparentedCount
-        });
-    } catch (error) {
-        console.error('Failed to delete category', error);
-        res.status(500).json({ message: '카테고리 삭제에 실패했습니다.' });
-    }
-};
-
-export const reorderCategories = async (req, res) => {
-    try {
-        const { parentId, orderedIds } = req.body ?? {};
-        const result = await reorderCategoriesService(parentId, orderedIds);
-
-        if (!result.updated) {
-            return res.status(400).json({ message: '카테고리 순서 변경 실패: ' + result.reason });
-        }
-
-        return res.json({ categories: result.categories });
-    } catch (error) {
-        console.error('Failed to reorder categories', error);
-        return res.status(500).json({ message: '카테고리 순서 변경에 실패했습니다.' });
-    }
-};
-
-export const updateCategoryController = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { name, parentId } = req.body ?? {};
-
-        // Filter updates
-        const updates = {};
-        if (name !== undefined) updates.name = name;
-        if (parentId !== undefined) updates.parentId = parentId;
-
-        if (Object.keys(updates).length === 0) {
-            return res.status(400).json({ message: '업데이트할 값이 없습니다.' });
-        }
-
-        const result = await updateCategory(id, updates);
-
-        if (!result.updated) {
-            switch (result.reason) {
-                case 'not_found':
-                    return res.status(404).json({ message: '카테고리를 찾을 수 없습니다.' });
-                case 'name_required':
-                    return res.status(400).json({ message: '카테고리 이름이 필요합니다.' });
-                case 'default':
-                    return res.status(400).json({ message: '기본 카테고리는 사용할 수 없습니다.' });
-                case 'duplicate':
-                    return res.status(409).json({ message: '이미 존재하는 카테고리입니다.' });
-                case 'parent_not_found':
-                    return res.status(400).json({ message: '상위 카테고리를 찾을 수 없습니다.' });
-                case 'parent_default':
-                    return res.status(400).json({ message: '기본 카테고리는 상위로 지정할 수 없습니다.' });
-                case 'self_parent':
-                case 'cycle':
-                    return res.status(400).json({ message: '상위 카테고리를 다시 선택하세요.' });
-                default:
-                    return res.status(400).json({ message: '카테고리 수정에 실패했습니다.' });
-            }
-        }
-
-        return res.json({
-            categories: result.categories,
-            reassignedCount: result.reassignedCount,
-            previousName: result.previousName,
-            nextName: result.nextName
-        });
-    } catch (error) {
-        console.error('Failed to update category', error);
-        res.status(500).json({ message: '카테고리 수정에 실패했습니다.' });
-    }
-};
-
-// Map exported names to match routes if necessary
-export { createCategoryController as createCategory, updateCategoryController as updateCategory };
+export const createCategory = mutation((_req, body) => createCategoryUnlocked(body.name, body.parentId), true);
+export const reorderCategories = mutation((_req, body) => reorderCategoriesUnlocked(body.parentId, body.orderedIds));
+export const deleteCategory = mutation(req => removeCategoryUnlocked(req.params.name, req.query.targetId));
+export const transferCategories = mutation((_req, body) => transferCategoriesUnlocked(body));
+export const updateCategory = mutation((req, body) => {
+  const updates = {};
+  if (typeof body.name === 'string') updates.name = body.name;
+  if (body.parentId === null || typeof body.parentId === 'string') updates.parentId = body.parentId;
+  if (!Object.keys(updates).length) return { updated: false };
+  return updateCategoryUnlocked(req.params.id, updates);
+});

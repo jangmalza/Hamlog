@@ -24,7 +24,7 @@ export interface CategoryTreeResult {
 
 interface BuildCategoryTreeOptions {
   categories: Category[];
-  posts?: Post[];
+  posts?: Pick<Post, 'category' | 'publishedAt'>[];
   defaultCategory?: string;
   newSince?: number;
   locale?: string;

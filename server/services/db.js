@@ -1,3 +1,4 @@
+import { recoverCategoryChange } from './category/categoryPostSync.js';
 import { mkdir } from 'fs/promises';
 import { uploadDir } from '../config/paths.js';
 import { ensurePostsFile, readPosts } from '../models/postModel.js';
@@ -15,6 +16,7 @@ export async function initializeDatabase() {
         await ensurePostsFile();
         await ensureRevisionsStorage();
         await recoverPendingPostSave();
+        await recoverCategoryChange();
         await ensurePostViewsFile(await readPosts());
         await ensureAnalyticsFile();
         await ensureCategoriesFile();

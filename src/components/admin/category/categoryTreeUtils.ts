@@ -13,19 +13,3 @@ export const getDescendantIds = (root: CategoryNode) => {
   walk(root);
   return ids;
 };
-
-export const findCategoryParent = (
-  id: string,
-  nodes: CategoryNode[],
-  parentId: string | null = null
-): { parentId: string | null; siblings: CategoryNode[] } | null => {
-  for (const node of nodes) {
-    if (node.id === id) return { parentId, siblings: nodes };
-    if (node.children.length > 0) {
-      const result = findCategoryParent(id, node.children, node.id);
-      if (result) return result;
-    }
-  }
-
-  return null;
-};

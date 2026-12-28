@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AdminSection } from '../types/admin';
 
-const CATEGORY_SECTIONS: AdminSection[] = ['dashboard', 'posts', 'categories'];
+const CATEGORY_SECTIONS: AdminSection[] = ['dashboard', 'posts'];
 
 interface UseAdminDataBootstrapOptions {
   activeSection: AdminSection;

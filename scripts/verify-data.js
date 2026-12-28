@@ -62,6 +62,9 @@ const verify = async () => {
   const hasPostsIndex = await pathExists(postsFilePath);
   const hasPostsDirectory = await pathExists(postsDir);
 
+  if (await pathExists(path.join(dataDir, 'category-change.json'))) {
+    errors.push('미완료 카테고리 변경이 있습니다. 서버 재시작 후 다시 확인해 주세요.');
+  }
   if (await pathExists(postSaveIntentPath)) {
     errors.push('글 저장 복구 대기: 서버를 재시작하여 미완료 저장을 복구해 주세요.');
   }

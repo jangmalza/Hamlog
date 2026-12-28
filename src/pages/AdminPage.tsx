@@ -10,7 +10,8 @@ import DashboardSection from '../components/admin/sections/DashboardSection';
 import ProfileSection from '../components/admin/sections/ProfileSection';
 import CommentModerationSection from '../components/admin/sections/CommentModerationSection';
 import { useAdminDataBootstrap } from '../hooks/useAdminDataBootstrap';
-import { useCategoryManagement } from '../hooks/useCategoryManagement';
+import { useCategories } from '../hooks/useCategories';
+import { buildCategoryTree } from '../utils/categoryTree';
 import { useScheduleClock } from '../hooks/useScheduleClock';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import { usePostFilter } from '../hooks/usePostFilter';
@@ -21,7 +22,6 @@ import { useAdminRouteState } from '../hooks/useAdminRouteState';
 import { usePostStore } from '../store/postStore';
 import type { Post } from '../data/blogData';
 import type { AdminSection } from '../types/admin';
-import { DEFAULT_CATEGORY } from '../utils/category';
 import { ADMIN_SECTIONS } from '../utils/adminSections';
 import { isBundleLoadError, lazyWithRetry } from '../utils/lazyWithRetry';
 import * as authApi from '../api/authApi';
@@ -86,28 +86,12 @@ const AdminPage: React.FC = () => {
     showAdminNotice
   } = useAdminNotice();
 
-  const confirmEditorNavigation = useAdminDirtyNavigation({ activeSection, editorDirty });
-
-  // Category Management (still needed for Sidebar & Category Manager)
-  const {
-    categoriesLoading,
-    categorySaving,
-    categoriesError,
-    loadCategories,
-    categoryTree,
-    parentOptions,
-    managedCategoryIds,
-    handleAddCategory,
-    handleUpdateCategory,
-    handleDeleteCategory,
-    handleReorderCategory
-  } = useCategoryManagement({
-    posts,
-    draftCategory: '', // Not needed for page level
-    setDraftCategory: () => { }, // Not needed
-    refreshPosts: fetchPosts,
-    setNotice: showAdminNotice
+  const [categoryDirty, setCategoryDirty] = useState(false);
+  const confirmEditorNavigation = useAdminDirtyNavigation({
+    editorDirty: activeSection === 'categories' ? categoryDirty : editing && editorDirty
   });
+  const { categories, loadCategories, replaceCategories } = useCategories();
+  const categoryTree = React.useMemo(() => buildCategoryTree({ categories, posts }), [categories, posts]);
 
   // Profile Management
   const {
@@ -142,7 +126,7 @@ const AdminPage: React.FC = () => {
   useAdminDataBootstrap({
     activeSection,
     needsDetail,
-    postsEnabled: editing || activeSection === 'categories' || activeSection === 'dashboard',
+    postsEnabled: editing || activeSection === 'dashboard',
     postsLoadedMode: needsDetail ? 'none' : loadedMode,
     postsLoading: loading,
     postsError: postFetchError,
@@ -247,10 +231,10 @@ const AdminPage: React.FC = () => {
   const requestedPostLoading = loading || (!postFetchError && (loadedMode !== 'full' || needsDetail));
 
   return (
-    <div className={`admin-compact min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300 ${editing ? 'writing-workspace' : ''}`}>
+    <div className={`admin-compact ${activeSection === 'categories' ? 'category-workspace' : ''} min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300 ${editing ? 'writing-workspace' : ''}`}>
       <div className={writingFocus && editing ? 'hidden' : 'contents'}>
         <AdminHeader
-          compact={editing && !postListVisible}
+          compact={(editing && !postListVisible) || activeSection === 'categories'}
           activeSection={activeSection}
           sections={ADMIN_SECTIONS}
           logoutError={logoutError}
@@ -299,18 +283,11 @@ const AdminPage: React.FC = () => {
 
           {activeSection === 'categories' && (
             <CategorySection
-              categoryTree={categoryTree}
-              managedCategoryIds={managedCategoryIds}
-              categoriesLoading={categoriesLoading}
-              categoriesError={categoriesError}
-              parentOptions={parentOptions}
-              onAddCategory={handleAddCategory}
-              onUpdateCategory={handleUpdateCategory}
-              onReorderCategory={handleReorderCategory}
-              onDeleteCategory={(category) => void handleDeleteCategory(category)}
-              onReload={() => void loadCategories()}
-              categorySaving={categorySaving}
-              defaultCategory={DEFAULT_CATEGORY}
+              onCategories={replaceCategories}
+              onDirtyChange={setCategoryDirty}
+              onNotice={showAdminNotice}
+              onPosts={(category, descendants) => updateAdminLocation({ list: { category, descendants: descendants ? '1' : '' } })}
+              onPost={id => updateAdminLocation({ section: 'posts', post: id })}
             />
           )}
 
