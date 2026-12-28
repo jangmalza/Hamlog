@@ -66,6 +66,8 @@ for (const width of [320, 390, 1600]) {
     await expect(page.getByTestId('browser-save-status')).toBeHidden();
     await page.evaluate(() => window.scrollTo(0, 0));
     const beforeTop = (await editor.boundingBox())!.y;
+    const headerHeight = (await page.locator('.admin-compact header').boundingBox())!.height;
+    expect(headerHeight).toBeGreaterThan(0);
     await editor.evaluate(element => { element.dataset.mountProbe = 'same-editor'; });
     const listWasOpen = await page.locator('#admin-post-list-panel').isVisible();
 
@@ -75,7 +77,11 @@ for (const width of [320, 390, 1600]) {
     await expect(page.getByRole('button', { name: '집중 모드 끄기', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => page.locator('.admin-compact').evaluate(element =>
       parseFloat(getComputedStyle(element).getPropertyValue('--admin-header-offset')))).toBe(0);
-    if (width < 1024) expect((await editor.boundingBox())!.y).toBeLessThan(beforeTop - 50);
+    if (width < 1024) {
+      // The folded mobile menu takes one row. Focus mode should reclaim it all.
+      await expect.poll(async () => beforeTop - (await editor.boundingBox())!.y)
+        .toBeGreaterThanOrEqual(headerHeight - 1);
+    }
     await expect(editor).toHaveAttribute('data-mount-probe', 'same-editor');
     await expect(title).toHaveValue('집중해 작성 중인 제목');
     await expect(editor).toHaveText('아직 서버에 저장하지 않은 본문');
