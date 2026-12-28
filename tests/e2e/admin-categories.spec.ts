@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Exercise the space occupied by a classic vertical scrollbar in headless Chromium.
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
+
 const categories = [
   { id: 'cloud', name: '클라우드', parentId: null, order: 0 },
   { id: 'child', name: 'AWS', parentId: 'cloud', order: 0 },
@@ -10,14 +13,65 @@ const posts = [
   { id: 'p1', title: '공개 글', category: '클라우드', originalCategory: '클라우드', published: true, publishedAt: '2026-10-01' },
   { id: 'p2', title: '개인 초안', category: 'AWS', originalCategory: 'AWS', published: false, publishedAt: '2026-10-02' }
 ];
-const open = async (page: Page) => {
+const open = async (page: Page, articles = posts) => {
   const login = await page.request.post('/api/auth/login', { data: { password: process.env.ADMIN_PASSWORD || 'e2e-password' } });
   expect(login.ok()).toBe(true);
-  await page.route('**/api/categories/manage', route => route.fulfill({ json: { version: 'original', categories, posts } }));
+  await page.route('**/api/categories/manage', route => route.fulfill({ json: { version: 'original', categories, posts: articles } }));
   await page.goto('/admin?section=categories');
   await expect(page.getByRole('heading', { name: '카테고리 관리' })).toBeVisible();
 };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+test.describe('category selection layout', () => {
+  const articles = Array.from({ length: 6 }, (_, i) => ({ ...posts[0], id: String(i), title: `공개 글 ${i}` }));
+  const measure = (page: Page) => page.evaluate(() => {
+    const rect = (selector: string) => {
+      const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    return {
+      scroll: window.scrollY,
+      height: document.documentElement.scrollHeight,
+      list: rect('.ct-row'),
+      panel: rect('.ct-editor'),
+      recent: rect('.ct-recent-list')
+    };
+  });
+
+  test('switching between full, empty and default categories keeps the page and recent rows in place', async ({ page }) => {
+    await open(page, articles);
+    await expect(page.locator('.ct-recent')).toHaveCount(4);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'stable');
+    for (const [width, height] of [[1366, 768], [1280, 640]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const before = await measure(page);
+      expect(before.scroll).toBeGreaterThan(0);
+      for (const name of ['리눅스', '미분류', '클라우드']) {
+        await page.locator('.ct-name-button').filter({ hasText: name }).click();
+        await expect(page.locator('.ct-editor h2')).toHaveText(name);
+        await expect(page.locator('.ct-recent')).toHaveCount(name === '클라우드' ? 4 : 0);
+        expect(await measure(page)).toEqual(before);
+      }
+    }
+  });
+
+  test('mobile detail sheets keep the same height and recent section across categories', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await open(page, articles);
+    await button(page, '클라우드').click();
+    await expect(page.locator('.ct-recent')).toHaveCount(4);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await measure(page);
+    for (const name of ['리눅스', '미분류']) {
+      await page.keyboard.press('Escape');
+      await page.locator('.ct-name-button').filter({ hasText: name }).click();
+      await expect(page.locator('.ct-editor h2')).toHaveText(name);
+      expect(await measure(page)).toEqual(before);
+    }
+  });
+});
 
 test('category detail guards unsaved input and stale versions, and the preview counts public posts', async ({ page }) => {
   await open(page);
