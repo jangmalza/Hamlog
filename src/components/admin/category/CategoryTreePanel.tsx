@@ -1,318 +1,156 @@
-import React, { useMemo, useState } from 'react';
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy
-} from '@dnd-kit/sortable';
-import { FolderPlus, Plus, Search } from 'lucide-react';
-import type { CategoryNode } from '../../../utils/categoryTree';
-import { flattenCategoryTree, getCategoryPathLabel } from '../../../utils/categoryTree';
-import CategoryTreeItem from './CategoryTreeItem';
-import { findCategoryParent } from './categoryTreeUtils';
-import type { CategoryTreePanelProps } from './types';
+import { useState } from 'react';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ChevronRight, GripVertical } from 'lucide-react';
+import { DEFAULT_CATEGORY } from '../../../utils/category';
+import { flattenCategoryTree, getCategoryPathLabel, type CategoryNode, type CategoryTreeResult } from '../../../utils/categoryTree';
+import type { TransferMode } from '../../../api/categoryApi';
 
-interface SortableRecursiveListProps extends Omit<CategoryTreePanelProps, 'categoryTree'> {
-  nodes: CategoryNode[];
-  depth: number;
+interface Props {
+  tree: CategoryTreeResult;
+  managed: Set<string>;
+  selected?: string;
+  busy: boolean;
+  query: string;
+  collapsed: Set<string>;
+  onCollapse: (next: Set<string>) => void;
+  onSearch: (value: string) => void;
+  onSelect: (node: CategoryNode) => void;
+  onPosts: (node: CategoryNode) => void;
+  onTransfer: (mode: TransferMode, nodes: CategoryNode[]) => void;
+  onReorder: (parentId: string | null, ids: string[]) => void;
 }
 
-const SortableRecursiveList: React.FC<SortableRecursiveListProps> = ({
-  nodes,
-  depth,
-  managedCategoryIds,
-  activeCategoryId,
-  parentOptions,
-  defaultCategory,
-  categorySaving,
-  onSelectCategory,
-  onAddCategory,
-  onUpdateCategory,
-  onReorderCategory,
-  onDeleteCategory
-}) => (
-  <SortableContext
-    items={nodes.map(node => node.id)}
-    strategy={verticalListSortingStrategy}
-  >
-    <div className="flex flex-col gap-2">
-      {nodes.map(node => (
-        <CategoryTreeItem
-          key={node.id}
-          node={node}
-          depth={depth}
-          activeCategoryId={activeCategoryId}
-          managedCategoryIds={managedCategoryIds}
-          defaultCategory={defaultCategory}
-          categorySaving={categorySaving}
-          parentOptions={parentOptions}
-          onSelectCategory={onSelectCategory}
-          onUpdateCategory={onUpdateCategory}
-          onAddCategory={onAddCategory}
-          onDeleteCategory={onDeleteCategory}
-        >
-          {node.children.length > 0 && (
-            <div className="mt-2">
-              <SortableRecursiveList
-                nodes={node.children}
-                depth={depth + 1}
-                managedCategoryIds={managedCategoryIds}
-                activeCategoryId={activeCategoryId}
-                parentOptions={parentOptions}
-                defaultCategory={defaultCategory}
-                categorySaving={categorySaving}
-                onSelectCategory={onSelectCategory}
-                onAddCategory={onAddCategory}
-                onUpdateCategory={onUpdateCategory}
-                onReorderCategory={onReorderCategory}
-                onDeleteCategory={onDeleteCategory}
-              />
-            </div>
-          )}
-        </CategoryTreeItem>
-      ))}
-    </div>
-  </SortableContext>
-);
+interface RowProps extends Props {
+  node: CategoryNode;
+  depth: number;
+  selectable: boolean;
+  checked: boolean;
+  toggle: () => void;
+}
 
-const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({
-  categoryTree,
-  managedCategoryIds,
-  activeCategoryId,
-  parentOptions,
-  defaultCategory,
-  categorySaving,
-  onSelectCategory,
-  onAddCategory,
-  onUpdateCategory,
-  onReorderCategory,
-  onDeleteCategory
-}) => {
-  const [isAddingRoot, setIsAddingRoot] = useState(false);
-  const [rootDraft, setRootDraft] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8
-      }
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates
-    })
-  );
-
-  const flattened = useMemo(() => flattenCategoryTree(categoryTree.roots), [categoryTree.roots]);
-
-  const searchResults = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return [];
-
-    return flattened.filter(({ node }) => {
-      const path = getCategoryPathLabel(node, categoryTree.nodesById).toLowerCase();
-      return node.name.toLowerCase().includes(query) || path.includes(query);
-    });
-  }, [categoryTree.nodesById, flattened, searchQuery]);
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-
-    if (!over || active.id === over.id) return;
-
-    const activeInfo = findCategoryParent(active.id as string, categoryTree.roots);
-    const overInfo = findCategoryParent(over.id as string, categoryTree.roots);
-
-    if (!activeInfo || !overInfo) return;
-    if (activeInfo.parentId !== overInfo.parentId) return;
-
-    const siblings = activeInfo.siblings;
-    const oldIndex = siblings.findIndex(node => node.id === active.id);
-    const newIndex = siblings.findIndex(node => node.id === over.id);
-
-    if (oldIndex < 0 || newIndex < 0) return;
-
-    const nextOrder = arrayMove(siblings.map(node => node.id), oldIndex, newIndex);
-    void onReorderCategory(activeInfo.parentId, nextOrder);
-  };
-
-  const submitAddRoot = async () => {
-    if (!rootDraft.trim()) {
-      setIsAddingRoot(false);
-      return;
-    }
-
-    try {
-      await onAddCategory(rootDraft, null);
-      setRootDraft('');
-      setIsAddingRoot(false);
-    } catch {
-      // Keep input for retry.
-    }
-  };
-
-  const handleRootKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      void submitAddRoot();
-      return;
-    }
-
-    if (event.key === 'Escape') {
-      setIsAddingRoot(false);
-      setRootDraft('');
-    }
-  };
-
+function TreeRow({ node, depth, tree, selected, managed, busy, query, collapsed, onCollapse, onSelect, onPosts,
+  selectable, checked, toggle }: RowProps) {
+  const search = Boolean(query.trim());
+  const automatic = !managed.has(node.id);
+  const canSort = !automatic && !selectable && !search && !busy && node.name !== DEFAULT_CATEGORY;
+  const { setNodeRef, transform, transition, attributes, listeners, isDragging } = useSortable({
+    id: node.id, disabled: !canSort
+  });
+  const expanded = !collapsed.has(node.id);
+  const isBranch = node.children.length > 0;
   return (
-    <div className="space-y-3">
-      <div>
-        <div className="relative">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-          />
-          <input
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="카테고리 이름이나 경로 검색"
-            className="w-full rounded-lg border border-[color:var(--border)] bg-[var(--surface)] py-2 pl-10 pr-3 text-sm text-[var(--text)] outline-none transition focus:border-[color:var(--accent)]"
-          />
-        </div>
-      </div>
-
-      <div className="rounded-lg border border-[color:var(--border)] bg-[var(--surface)] p-3">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-[var(--text-muted)]">
-              카테고리 트리
-            </p>
-          </div>
-          {!isAddingRoot && (
-            <button
-              type="button"
-              onClick={() => setIsAddingRoot(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--text)] px-3 py-1.5 text-xs font-semibold text-[var(--bg)] transition hover:opacity-90"
-            >
-              <Plus size={14} />
-              새 카테고리
-            </button>
-          )}
-        </div>
-
-        {searchQuery.trim() ? (
-          <div className="space-y-3">
-            {searchResults.length > 0 ? (
-              searchResults.map(({ node, depth }) => (
-                <button
-                  key={node.id}
-                  type="button"
-                  onClick={() => onSelectCategory(node.id)}
-                  className={`flex w-full items-start justify-between gap-4 rounded-md px-2.5 py-2 text-left transition-colors ${
-                    activeCategoryId === node.id
-                      ? 'bg-[var(--surface-muted)]'
-                      : 'hover:bg-[var(--surface-muted)]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{node.name}</p>
-                    <p className="mt-1 truncate text-[11px] text-[var(--text-muted)]">
-                      깊이 {depth + 1} · {getCategoryPathLabel(node, categoryTree.nodesById)}
-                    </p>
-                  </div>
-                  <div className="shrink-0 py-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
-                    {node.count}개
-                  </div>
-                </button>
-              ))
-            ) : (
-              <div className="px-4 py-10 text-center text-sm text-[var(--text-muted)]">
-                검색된 카테고리가 없습니다.
-              </div>
-            )}
-          </div>
-        ) : (
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd}
-          >
-            {categoryTree.roots.length > 0 ? (
-              <SortableRecursiveList
-                nodes={categoryTree.roots}
-                depth={0}
-                managedCategoryIds={managedCategoryIds}
-                activeCategoryId={activeCategoryId}
-                parentOptions={parentOptions}
-                defaultCategory={defaultCategory}
-                categorySaving={categorySaving}
-                onSelectCategory={onSelectCategory}
-                onAddCategory={onAddCategory}
-                onUpdateCategory={onUpdateCategory}
-                onReorderCategory={onReorderCategory}
-                onDeleteCategory={onDeleteCategory}
-              />
-            ) : (
-              !isAddingRoot && (
-                <span className="mb-4 block text-sm text-[var(--text-muted)]">
-                  등록된 카테고리가 없습니다.
-                </span>
-              )
-            )}
-          </DndContext>
-        )}
-
-        {isAddingRoot ? (
-          <div className="mt-4 flex items-center gap-2 rounded-lg border border-dashed border-[color:var(--accent)] bg-[var(--surface-muted)] p-3">
-            <FolderPlus size={16} className="text-[var(--accent)]" />
-            <input
-              value={rootDraft}
-              onChange={(event) => setRootDraft(event.target.value)}
-              onKeyDown={handleRootKeyDown}
-              className="flex-1 bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
-              placeholder="새 최상위 카테고리 이름"
-              autoFocus
-            />
-            <button
-              type="button"
-              onClick={() => void submitAddRoot()}
-              className="rounded-lg bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-strong)]"
-            >
-              추가
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsAddingRoot(false);
-                setRootDraft('');
-              }}
-              className="rounded-lg border border-[color:var(--border)] px-3 py-1 text-[11px] font-semibold text-[var(--text-muted)]"
-            >
-              취소
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsAddingRoot(true)}
-            className="mt-2 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--accent-strong)]"
-          >
-            <FolderPlus size={16} />
-            새 최상위 카테고리 추가
+    <li ref={setNodeRef} className="ct-row" data-selected={selectable ? checked : selected === node.id}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}>
+      <div className="ct-name">
+        {selectable ? (
+          <label className="ct-handle">
+            <input type="checkbox" aria-label={node.name + ' 선택'} checked={checked} disabled={automatic || busy} onChange={toggle} />
+          </label>
+        ) : canSort ? (
+          <button type="button" {...attributes} {...listeners} aria-label={node.name + ' 순서 이동'} className="ct-handle ct-drag">
+            <GripVertical size={16} aria-hidden />
           </button>
-        )}
+        ) : <span className="ct-handle" />}
+        {!search && <span style={{ width: Math.min(depth, 4) * 14 }} />}
+        {isBranch && !search ? (
+          <button className="ct-expand" aria-label={node.name + (expanded ? ' 접기' : ' 펼치기')} aria-expanded={expanded}
+            onClick={() => {
+              const next = new Set(collapsed);
+              if (expanded) next.add(node.id);
+              else next.delete(node.id);
+              onCollapse(next);
+            }}><ChevronRight size={15} aria-hidden /></button>
+        ) : <span className="ct-indent" />}
+        <button type="button" disabled={busy || (selectable && automatic)} aria-pressed={selectable ? checked : selected === node.id}
+          onClick={() => selectable ? toggle() : onSelect(node)} className="ct-name-button">
+          <span>{node.name}</span>
+          {node.name === DEFAULT_CATEGORY && <small>기본</small>}
+          {automatic && <small>자동 감지</small>}
+          {search && depth > 0 && <small className="ct-path">{getCategoryPathLabel(node, tree.nodesById)}</small>}
+        </button>
       </div>
+      <button type="button" className="ct-count" aria-label={node.name + ' 관련 글 ' + node.count + '개 보기'}
+        disabled={busy} onClick={() => onPosts(node)}>{node.count}</button>
+      <span className="ct-children">{node.children.length}</span>
+    </li>
+  );
+}
+
+export default function CategoryTreePanel(props: Props) {
+  const { tree, query, onSearch, onReorder, managed, onCollapse, collapsed, busy, onTransfer } = props;
+  const [bulk, setBulk] = useState(false);
+  const [checked, setChecked] = useState(new Set<string>());
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const all = flattenCategoryTree(tree.roots);
+  const targets = all.filter(({ node }) => checked.has(node.id)).map(({ node }) => node);
+  const term = query.trim().toLowerCase();
+  const hidden = new Set<string>();
+  const visible = all.filter(({ node }) => {
+    if (term) return getCategoryPathLabel(node, tree.nodesById).toLowerCase().includes(term);
+    if (node.parentId && (collapsed.has(node.parentId) || hidden.has(node.parentId))) {
+      hidden.add(node.id);
+      return false;
+    }
+    return true;
+  });
+  const branches = all.filter(({ node }) => node.children.length).map(({ node }) => node.id);
+  return (
+    <div className="ct-tree">
+      <div className="ct-controls">
+        <input type="search" className="ct-field" aria-label="카테고리 검색" placeholder="이름 또는 경로 검색"
+          value={query} onChange={event => onSearch(event.target.value)} />
+        <button className="ct-button" aria-pressed={bulk} disabled={busy}
+          onClick={() => { setBulk(!bulk); setChecked(new Set()); }}>{bulk ? '선택 취소' : '일괄 작업'}</button>
+      </div>
+      {bulk && (
+        <div className="ct-actions">
+          <strong>{targets.length}개 선택</strong>
+          <button className="ct-button" disabled={busy || !targets.length} onClick={() => onTransfer('move', targets)}>선택 글 이동</button>
+          <button className="ct-button" disabled={busy || !targets.length || targets.some(item => item.name === DEFAULT_CATEGORY)}
+            onClick={() => onTransfer('merge', targets)}>선택 병합</button>
+        </div>
+      )}
+      <div className="ct-columns">
+        <div>
+          <strong>카테고리{term && ` (${visible.length})`}</strong>
+          {branches.length > 0 && !term && <>
+            <button onClick={() => onCollapse(new Set())}>모두 펼치기</button>
+            <button onClick={() => onCollapse(new Set(branches))}>모두 접기</button>
+          </>}
+        </div>
+        <span>글</span><span>하위</span>
+      </div>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+        if (busy || !over || active.id === over.id || bulk || term) return;
+        const from = tree.nodesById.get(String(active.id));
+        const to = tree.nodesById.get(String(over.id));
+        if (!from || !to || from.parentId !== to.parentId) return;
+        const siblings = from.parentId ? tree.nodesById.get(from.parentId)!.children : tree.roots;
+        const ids = siblings.map(item => item.id).filter(id => managed.has(id));
+        if (ids.includes(from.id) && ids.includes(to.id)) {
+          onReorder(from.parentId, arrayMove(ids, ids.indexOf(from.id), ids.indexOf(to.id)));
+        }
+      }}>
+        <SortableContext items={visible.map(({ node }) => node.id)} strategy={verticalListSortingStrategy}>
+          <ul aria-label="카테고리 목록">
+            {visible.map(({ node, depth }) => (
+              <TreeRow key={node.id} {...props} node={node} depth={depth} selectable={bulk} checked={checked.has(node.id)}
+                toggle={() => {
+                  const next = new Set(checked);
+                  if (next.has(node.id)) next.delete(node.id);
+                  else next.add(node.id);
+                  setChecked(next);
+                }} />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      {!visible.length && <p className="ct-empty">검색된 카테고리가 없습니다.</p>}
+      <p className="ct-help">{bulk ? '선택한 분류의 직속 글을 옮기거나 분류를 합칠 수 있습니다.' :
+        '글 수에는 하위 분류가 포함됩니다. 글 수를 누르면 해당 목록을 엽니다.'}</p>
     </div>
   );
-};
-
-export default CategoryTreePanel;
+}

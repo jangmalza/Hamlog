@@ -8,10 +8,8 @@ import {
   validateCategoryCreate,
   validateCategoryReorder
 } from './category/categoryHelpers.js';
-import {
-  moveCategoryPostsToDefault,
-  replaceCategoryInPosts
-} from './category/categoryPostSync.js';
+import { syncCategories } from './category/categoryPostSync.js';
+import { DEFAULT_CATEGORY, normalizeCategoryList } from '../utils/normalizers/categoryNormalizers.js';
 import { runWithDataStoreLock } from '../utils/storeLock.js';
 
 async function createCategoryInternal(name, parentId) {
@@ -54,7 +52,7 @@ async function reorderCategoriesInternal(parentId, orderedIds) {
   return { updated: true, categories: saved };
 }
 
-async function removeCategoryInternal(categoryIdentifier) {
+async function removeCategoryInternal(categoryIdentifier, destinationId) {
   const categories = await readCategories();
   const target = findCategoryByIdentifier(categories, categoryIdentifier);
 
@@ -67,8 +65,11 @@ async function removeCategoryInternal(categoryIdentifier) {
     filteredCategories,
     target.id
   );
-  const savedCategories = await writeCategories(nextCategories);
-  const reassignedCount = await moveCategoryPostsToDefault(target.name);
+  const savedCategories = normalizeCategoryList(nextCategories);
+  const destination = destinationId === undefined ? DEFAULT_CATEGORY
+    : savedCategories.find(item => item.id === destinationId)?.name;
+  if (!destination) return { removed: false };
+  const reassignedCount = await syncCategories(categories, savedCategories, [target.name], destination);
 
   return { categories: savedCategories, reassignedCount, removed: true, reparentedCount };
 }
@@ -89,10 +90,11 @@ async function updateCategoryInternal(id, updates) {
     order: resolution.nextOrder
   };
 
-  const savedCategories = await writeCategories(nextCategories);
+  const savedCategories = normalizeCategoryList(nextCategories);
   const reassignedCount = resolution.nameChanged
-    ? await replaceCategoryInPosts(resolution.target.name, resolution.nextName)
+    ? await syncCategories(categories, savedCategories, [resolution.target.name], resolution.nextName)
     : 0;
+  if (!resolution.nameChanged) await writeCategories(savedCategories);
 
   return {
     categories: savedCategories,
@@ -101,6 +103,33 @@ async function updateCategoryInternal(id, updates) {
     previousName: resolution.target.name,
     nextName: resolution.nextName
   };
+}
+
+// Caller holds the data store lock. Only direct assignments are moved.
+export async function transferCategoriesUnlocked({ mode, sourceIds, targetId }) {
+  const categories = await readCategories();
+  if (!['merge', 'move'].includes(mode) || !Array.isArray(sourceIds) || !sourceIds.length ||
+      new Set(sourceIds).size !== sourceIds.length || sourceIds.includes(targetId)) return { updated: false };
+
+  const byId = new Map(categories.map(item => [item.id, item]));
+  const target = byId.get(targetId);
+  const sources = sourceIds.map(id => byId.get(id));
+  if (!target || sources.some(item => !item)) return { updated: false };
+  const ids = new Set(sourceIds);
+  const merge = mode === 'merge';
+  if (merge) {
+    if (sources.some(item => isDefaultCategoryName(item.name))) return { updated: false };
+    for (let node = target; node; node = byId.get(node.parentId)) {
+      if (ids.has(node.id)) return { updated: false };
+    }
+  }
+  const next = merge ? normalizeCategoryList(categories.filter(item => !ids.has(item.id)).map(item =>
+    ids.has(item.parentId)
+      ? { ...item, parentId: isDefaultCategoryName(target.name) ? null : targetId, order: null }
+      : item
+  )) : categories;
+  const reassignedCount = await syncCategories(categories, next, sources.map(item => item.name), target.name, { moveOnly: !merge });
+  return { updated: true, categories: next, reassignedCount };
 }
 
 export async function createCategory(name, parentId) {

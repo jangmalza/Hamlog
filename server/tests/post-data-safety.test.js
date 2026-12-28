@@ -330,3 +330,33 @@ after(() => {
   mock.restoreAll();
   syncBuiltinESMExports();
 });
+
+test('renaming categories preserves independently classified drafts and trash recovery', async () => {
+  const { getManagementPostService } = await import('../services/postService.js');
+  const live = await create('separate', '공개 분류');
+  await create('other', '비공개 분류');
+  const saved = await updatePostService(live.id, {
+    editAction: 'save', expectedUpdatedAt: live.updatedAt, category: '비공개 분류', title: '비공개 제목'
+  });
+  assert.equal(saved.success, true);
+  const categories = await readCategories();
+  const original = categories.find(c => c.name === '공개 분류');
+  const separate = categories.find(c => c.name === '비공개 분류');
+  await updateCategory(original.id, { name: '공개 변경' });
+  const changed = await getManagementPostService(live.id);
+  assert.equal(changed.category, '공개 변경');
+  assert.equal(changed.editDraft.category, '비공개 분류');
+  await updateCategory(separate.id, { name: '초안 변경' });
+  const edited = await getManagementPostService(live.id);
+  assert.equal(edited.category, '공개 변경');
+  assert.equal(edited.editDraft.category, '초안 변경');
+  assert.equal(edited.editDraft.title, '비공개 제목');
+  assert.equal((await deletePostService(live.id, JSON.stringify(edited.updatedAt))).success, true);
+  await removeCategory(separate.id);
+  const trashed = (await getTrashedPostsService()).data.find(item => item.id === live.id);
+  assert.equal(trashed.editDraft.category, '미분류');
+  const restored = await restoreTrashedPostService(live.id, { expectedDeletedAt: trashed.deletedAt, source: 'editing' });
+  assert.equal(restored.success, true);
+  assert.equal(restored.data.title, '비공개 제목');
+  assert.equal(restored.data.category, '미분류');
+});

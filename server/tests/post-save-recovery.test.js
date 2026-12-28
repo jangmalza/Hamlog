@@ -292,3 +292,32 @@ test('abrupt exit during revision restore rolls back the post and baseline histo
   assert.deepEqual(history[1].snapshot, previous);
   await assertSaved(retry.data, 'restored', [history[1], ...previousHistory]);
 });
+
+test('category write failure rolls back the hierarchy, all affected posts and active working copies', async context => {
+  const { readCategories } = await import('../models/categoryModel.js');
+  const { updateCategory } = await import('../services/categoryService.js');
+  const { categoriesFilePath } = await import('../config/paths.js');
+  const { getManagementPostService } = await import('../services/postService.js');
+  const first = (await createPostService({ slug: 'cat-a', title: 'first', status: 'published',
+    category: '기존', contentHtml: '<p>원문</p>' })).data;
+  const second = (await createPostService({ ...draft('cat-b'), category: '기존' })).data;
+  const edit = await updatePostService(first.id, {
+    expectedUpdatedAt: first.updatedAt, editAction: 'save', title: '비공개 수정 중'
+  });
+  assert.equal(edit.success, true);
+  const before = await getManagementPostService(first.id);
+  const original = await readCategories();
+  const category = original.find(item => item.name === '기존');
+  const stop = injectFailure(context, { renameTarget: categoriesFilePath });
+  try {
+    await assert.rejects(updateCategory(category.id, { name: '새 분류' }), { code: 'EIO' });
+  } finally {
+    stop();
+  }
+  assert.deepEqual(await readCategories(), original);
+  assert.deepEqual(await getManagementPostService(first.id), before);
+  assert.equal((await readIndexPost(second.id)).category, '기존');
+  assert.equal((await readJson(postPath(first.slug))).category, '기존');
+  await assert.rejects(fs.access(path.join(dataDir, 'category-change.json')), { code: 'ENOENT' });
+  verify();
+});

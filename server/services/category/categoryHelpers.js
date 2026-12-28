@@ -122,6 +122,7 @@ export function resolveCategoryUpdate(categories, id, updates) {
   }
 
   const target = categories[targetIndex];
+  if (isDefaultCategoryName(target.name)) return { valid: false, reason: 'default' };
   const nextName =
     Object.prototype.hasOwnProperty.call(updates, 'name')
       ? normalizeCategoryName(updates.name)
@@ -142,7 +143,7 @@ export function resolveCategoryUpdate(categories, id, updates) {
     return { valid: false, reason: 'duplicate' };
   }
 
-  const nameChanged = normalizeCategoryKey(nextName) !== normalizeCategoryKey(target.name);
+  const nameChanged = nextName !== target.name;
 
   let nextParentId = target.parentId ?? null;
   let parentChanged = false;
