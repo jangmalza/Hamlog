@@ -48,7 +48,10 @@
     "clsx": "^2.1.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
+    "domhandler": "5.0.3",
     "dompurify": "^3.5.0",
+    "domutils": "file:server/compat/domutils",
+    "domutils-current": "npm:domutils@4.1.2",
     "express": "^4.19.2",
     "express-rate-limit": "^8.2.1",
     "helmet": "^8.1.0",
@@ -98,6 +101,8 @@
   "overrides": {
     "qs": "6.17.1",
     "katex": "$katex",
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "domutils": "$domutils",
+    "parse5": "8.1.1"
   }
 }

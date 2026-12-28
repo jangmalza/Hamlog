@@ -63,13 +63,14 @@ export function useHomePostFilter({ posts, managedCategories }: UsePostFilterPro
     }, [requestKey, setParams]);
 
     const setSearchQuery = useCallback((query: string) => {
+        // Commit a clear before the adjacent category control can reuse the old query.
         setParams(current => {
             const next = new URLSearchParams(current);
             if (query) next.set('q', query.slice(0, SEARCH_QUERY_MAX_LENGTH));
             else next.delete('q');
             next.delete('page');
             return next;
-        }, { replace: true, preventScrollReset: true });
+        }, { replace: true, preventScrollReset: true, flushSync: !query });
     }, [setParams]);
 
     const selectCategory = useCallback((category: string | null) => {
@@ -197,15 +198,14 @@ export function useHomePostFilter({ posts, managedCategories }: UsePostFilterPro
                     return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
                 });
 
-            if (viewedPosts.length > 0) {
-                return viewedPosts.slice(0, POPULAR_POST_LIMIT);
-            }
-
-            return sortedPosts
-                .filter(post => post.featured)
-                .slice(0, POPULAR_POST_LIMIT);
+            return viewedPosts.slice(0, POPULAR_POST_LIMIT);
         },
-        [sortedPosts, visiblePosts]
+        [visiblePosts]
+    );
+
+    const recommendedPosts = useMemo(
+        () => sortedPosts.filter(post => post.featured).slice(0, POPULAR_POST_LIMIT),
+        [sortedPosts]
     );
 
     const newSince = useMemo(
@@ -280,6 +280,7 @@ export function useHomePostFilter({ posts, managedCategories }: UsePostFilterPro
         retrySearch,
         sortedPosts,
         popularPosts,
+        recommendedPosts,
         filteredPosts,
         categoryTree
     };

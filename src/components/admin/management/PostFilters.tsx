@@ -15,7 +15,7 @@ export default function PostFilters({ data, filters, update, refresh, loading }:
   const badges: [keyof Query, string | undefined][] = [
     ['category', filters.category], ['tag', filters.tag && '#' + filters.tag], ['series', filters.series],
     ['review', filters.review === 'seo' ? 'SEO 미설정' : reviewLabels[filters.review as keyof typeof reviewLabels]],
-    ['featured', filters.featured && '인기글'], ['from', filters.from && filters.from + '부터'], ['to', filters.to && filters.to + '까지']
+    ['featured', filters.featured && '추천글'], ['from', filters.from && filters.from + '부터'], ['to', filters.to && filters.to + '까지']
   ];
   const active = badges.filter(([, label]) => label);
   const choose = (key: 'category' | 'series' | 'tag', label: string, values: string[] = []) => (
@@ -65,7 +65,7 @@ export default function PostFilters({ data, filters, update, refresh, loading }:
       </select>
       <input aria-label="시작일" type="date" className="pm-field" value={filters.from ?? ''} max={filters.to} onChange={e => update({ from: e.target.value })} />
       <input aria-label="종료일" type="date" className="pm-field" value={filters.to ?? ''} min={filters.from} onChange={e => update({ to: e.target.value })} />
-      <label><input type="checkbox" checked={filters.featured === '1'} onChange={e => update({ featured: e.target.checked ? '1' : '' })} />인기글만</label>
+      <label><input type="checkbox" checked={filters.featured === '1'} onChange={e => update({ featured: e.target.checked ? '1' : '' })} />추천글만</label>
       {filters.category && <label><input type="checkbox" checked={filters.descendants === '1'} onChange={e => update({ descendants: e.target.checked ? '1' : '' })} />하위 분류 포함</label>}
     </div>}
     {(active.length > 0 || filters.q || filters.status) && <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">

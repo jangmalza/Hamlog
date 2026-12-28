@@ -5,7 +5,7 @@ import type { Editor } from '@tiptap/react';
 import type { PostRevision, PostStatus } from '../../../data/blogData';
 import type { PostDraft } from '../../../types/admin';
 import type { CategoryTreeResult } from '../../../utils/categoryTree';
-import WritingTools from '../post/WritingTools';
+import WritingTools, { type Tool } from '../post/WritingTools';
 import PostCommandBar from '../post/PostCommandBar';
 import PostEditorCanvas from '../post/PostEditorCanvas';
 import PostEditorHeader from '../post/PostEditorHeader';
@@ -107,7 +107,7 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
   onTogglePostList,
   onNewPost
 }) => {
-  const [writingTools, setWritingTools] = useState(false);
+  const [writingTools, setWritingTools] = useState<Tool | 'all' | null>(null);
   const [params] = useSearchParams();
   const [selectedTool, setSelectedTool] = useState<PostTool | null>(() => params.get('history') === '1' ? 'revisions' : null);
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -208,7 +208,7 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
     });
   })();
 
-  useLayoutEffect(() => { setWritingTools(false); }, [activeId]);
+  useLayoutEffect(() => { setWritingTools(null); }, [activeId]);
 
   const sideButtonClass = 'inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)] md:h-8';
 
@@ -255,8 +255,13 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
             />
           </div>
 
+          {!previewMode && <div className="hidden items-center gap-1 xl:flex">
+            {(['마크다운', '글 템플릿', '이미지 보관함'] as const).map(tool =>
+              <button key={tool} type="button" className={`${sideButtonClass} px-2`} disabled={!editor || uploadingImage || saving}
+                onClick={() => setWritingTools(tool)}>{tool}</button>)}
+          </div>}
           {!previewMode && <button type="button" disabled={!editor || uploadingImage || saving}
-            className={`${sideButtonClass} px-2 text-[var(--accent-strong)]`} onClick={() => setWritingTools(true)}>
+            className={`${sideButtonClass} px-2 text-[var(--accent-strong)]`} onClick={() => setWritingTools('all')}>
             <PanelsTopLeft size={16} aria-hidden="true" />작성 도구
           </button>}
           <button
@@ -304,9 +309,10 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
         </div>
       </div>
 
-      {(writingTools || data.resumedMarkdown !== undefined) && editor && <WritingTools editor={editor} title={draft.title} activeId={activeId}
+      {(writingTools || data.resumedMarkdown !== undefined) && editor && <WritingTools initialTool={writingTools && writingTools !== 'all' ? writingTools : undefined}
+        editor={editor} title={draft.title} activeId={activeId}
         resumedMarkdown={data.resumedMarkdown}
-        setCover={cover => updateDraft({ cover })} onClose={() => { setWritingTools(false); editorHandlers.onMarkdownClosed(); }} />}
+        setCover={cover => updateDraft({ cover })} onClose={() => { setWritingTools(null); editorHandlers.onMarkdownClosed(); }} />}
 
       <div className={`mx-auto grid w-full min-w-0 max-w-[1500px] grow gap-4 px-3 ${activeTool ? 'lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
         <div className="flex min-w-0 flex-col">
@@ -343,21 +349,25 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
                 title={draft.title}
                 onTitleChange={onTitleChange}
               />
-              <div className="flex items-start gap-2 border-b border-[color:var(--border)] pb-3">
-                <label htmlFor="editor-summary" className="shrink-0 pt-1 text-xs font-semibold text-[var(--accent-strong)]">
-                  {draft.summary.trim() ? '요약' : '자동 요약'}
-                </label>
-                <textarea id="editor-summary" rows={1} value={draft.summary}
-                  className="min-h-7 min-w-0 flex-1 resize-y bg-transparent text-sm leading-6 [field-sizing:content] max-h-40"
+              <details key={activeId || 'new'} className="editor-summary-panel">
+                <summary className="flex cursor-pointer list-none items-center gap-3 py-2 text-xs text-[var(--text-muted)]">
+                  <span className="shrink-0 font-semibold">{draft.summary.trim() ? '직접 쓴 요약' : '자동 요약'}</span>
+                  <span className="min-w-0 flex-1 truncate">{draft.summary.trim() || suggestedSummary || '본문 첫 문단을 사용합니다.'}</span>
+                  <span className="shrink-0 text-[var(--accent-strong)]">
+                    <span className="summary-open">수정</span><span className="summary-close">접기</span>
+                  </span>
+                </summary>
+                <textarea id="editor-summary" aria-label="요약 편집" rows={2} value={draft.summary}
+                  className="mb-2 max-h-40 w-full resize-y rounded-md border border-[color:var(--border)] bg-transparent p-2 text-sm leading-6 [field-sizing:content]"
                   placeholder={suggestedSummary || '비워 두면 본문 첫 문단을 사용합니다.'}
                   onChange={event => updateDraft({ summary: event.target.value })} />
-              </div>
+              </details>
             </div>
           </PostEditorCanvas>
 
           {!previewMode && (
-            <div className="mx-auto flex min-h-[54px] w-full max-w-[920px] shrink-0 items-center px-0 py-2 sm:px-3 lg:px-6">
-              <div className="flex w-full flex-wrap items-center gap-2">
+            <div className="editor-tags flex min-h-[54px] w-full shrink-0 items-center bg-[var(--surface)]">
+              <div className="mx-auto flex w-full max-w-[920px] flex-wrap items-center gap-2 border-t border-[color:var(--border)] py-2 sm:px-3 lg:px-6">
                 {draft.tags.map(tag => (
                   <button
                     key={tag}
@@ -374,6 +384,7 @@ const PostEditorSection: React.FC<PostEditorSectionProps> = ({
                   onChange={event => onInputChange(event.target.value)}
                   onKeyDown={onKeyDown}
                   onBlur={onBlur}
+                  aria-label="글 태그"
                   placeholder="#태그입력"
                   className="min-w-[140px] flex-1 bg-transparent text-xs text-[var(--text-muted)] outline-none placeholder:text-[var(--text-muted)]"
                 />

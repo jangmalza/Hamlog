@@ -96,11 +96,10 @@ test('card entrance animations respect reduced motion', async ({ browser, reques
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   try {
-    // The development server has no server-rendered page, so cards use the animation class.
     await page.goto('/');
-    const animated = page.locator(`main#main-content a.animate-slide-up[href="/posts/${fixture.slug}"]`).first();
-    await expect(animated).toBeVisible();
-    await expect(animated).toHaveCSS('animation-name', 'none');
+    const card = page.locator(`#post-search-results a[href="/posts/${fixture.slug}"]`);
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS('animation-name', 'none');
   } finally {
     await context.close();
     await fixture.cleanup();

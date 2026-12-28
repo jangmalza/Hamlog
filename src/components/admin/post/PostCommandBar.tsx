@@ -115,6 +115,9 @@ const PostCommandBar: React.FC<PostCommandBarProps> = ({
               <p>브라우저 임시본은 이 기기에만 보관됩니다. 다른 기기에서 이어 쓰려면 서버에 저장하세요. 시각은 한국 시간입니다.</p>
             </div>
           </details>
+          {serverSavedAt && !saving && <time dateTime={serverSavedAt} className="hidden tabular-nums md:inline">
+            마지막 서버 저장 {formatSavedAt(serverSavedAt).slice(-8)}
+          </time>}
           <span
             className="hidden tabular-nums sm:inline"
             title={`단어 ${contentStats.words.toLocaleString('ko-KR')}개`}

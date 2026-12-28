@@ -38,7 +38,7 @@ const toolbarGroupClass = 'flex shrink-0 items-center gap-0.5';
 const articleHeadingOptions = HEADING_OPTIONS.filter(option => option.value !== 'h1');
 
 // The primary row keeps everyday writing tools; the rest open in a second row.
-const PRIMARY_FORMATTING_KEYS = new Set(['bold', 'italic', 'inline-code']);
+const PRIMARY_FORMATTING_KEYS = new Set(['bold', 'italic']);
 const PRIMARY_INSERT_KEYS = new Set(['code-block', 'link', 'image-upload']);
 const MORE_TOOLS_STORAGE_KEY = 'hamlog:editor-more-tools';
 
@@ -236,7 +236,7 @@ export function EditorToolbar({
             </ToolbarGroup>
             <ToolbarDivider />
             <ToolbarGroup label="목록과 인용">
-              <ToolbarActionButtons actions={listActions} />
+              <ToolbarActionButtons actions={listActions.filter(action => action.key !== 'blockquote')} />
             </ToolbarGroup>
             <ToolbarDivider />
             <ToolbarGroup label="삽입">
@@ -296,6 +296,7 @@ export function EditorToolbar({
           <ToolbarDivider />
           <ToolbarGroup label="추가 텍스트 서식">
             <ToolbarActionButtons actions={moreFormattingActions} />
+            <ToolbarActionButtons actions={listActions.filter(action => action.key === 'blockquote')} />
             <ToolbarPaletteMenu
               label="글자색"
               colors={TEXT_COLORS}

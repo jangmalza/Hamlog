@@ -2,7 +2,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { HomeHeader } from '../components/HomeHeader';
 import { HomeFooter } from '../components/HomeFooter';
-import { FeaturedSection } from '../components/home/FeaturedSection';
+import '../components/home/home.css';
 import { PostListSection } from '../components/home/PostListSection';
 
 import { useSeo } from '../hooks/useSeo';
@@ -45,6 +45,7 @@ const HomePage = () => {
         retrySearch,
         sortedPosts,
         popularPosts,
+        recommendedPosts,
         filteredPosts,
         categoryTree
     } = useHomePostFilter({ posts, managedCategories });
@@ -85,7 +86,7 @@ const HomePage = () => {
 
     return (
         <ErrorBoundary>
-            <div className="public-site flex min-h-screen flex-col text-[var(--text)]">
+            <div className="public-site home-page flex min-h-screen flex-col text-[var(--text)]">
                 <SkipToContent />
                 <HomeHeader
                     profile={profile}
@@ -115,9 +116,9 @@ const HomePage = () => {
                         </section>
                     )}
 
-                    {!searchActive && !selectedCategory && <FeaturedSection posts={popularPosts} />}
-
                     <PostListSection
+                        popularPosts={popularPosts}
+                        recommendedPosts={recommendedPosts}
                         filteredPosts={filteredPosts}
                         categoryTree={categoryTree}
                         selectedCategory={selectedCategory}
@@ -143,7 +144,7 @@ const HomePage = () => {
                     />
                 </main>
 
-                <HomeFooter profile={profile} />
+                <HomeFooter profile={profile} compact />
             </div>
         </ErrorBoundary>
     );

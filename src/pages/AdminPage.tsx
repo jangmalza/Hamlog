@@ -1,5 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import '../components/admin/post/writing.css';
 import AdminHeader from '../components/admin/AdminHeader';
 import AdminNotice from '../components/admin/AdminNotice';
 import PostManager from '../components/admin/management/PostManager';
@@ -246,9 +247,10 @@ const AdminPage: React.FC = () => {
   const requestedPostLoading = loading || (!postFetchError && (loadedMode !== 'full' || needsDetail));
 
   return (
-    <div className="admin-compact min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300">
+    <div className={`admin-compact min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300 ${editing ? 'writing-workspace' : ''}`}>
       <div className={writingFocus && editing ? 'hidden' : 'contents'}>
         <AdminHeader
+          compact={editing && !postListVisible}
           activeSection={activeSection}
           sections={ADMIN_SECTIONS}
           logoutError={logoutError}

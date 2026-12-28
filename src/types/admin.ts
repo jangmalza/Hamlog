@@ -6,6 +6,7 @@ export type AdminSection = 'dashboard' | 'posts' | 'categories' | 'profile' | 'c
 export interface PostDraft {
   title: string;
   slug: string;
+  manualSlug?: boolean;
   summary: string;
   category: string;
   contentJson?: JSONContent;
