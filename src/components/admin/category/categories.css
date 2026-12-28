@@ -1,3 +1,7 @@
+html:has(.category-workspace) {
+  scrollbar-gutter: stable;
+}
+
 .category-workspace {
   --font-body: var(--font-suit);
   --font-display: var(--font-suit);
@@ -120,6 +124,22 @@
   color: var(--text);
 }
 .ct-detail > *, .ct-detail form, .ct-detail label { min-width: 0; }
+/* Keep the document's scroll range independent of the selected category.
+   Only the editor scrolls if a long title or validation notice needs more room. */
+.ct-editor {
+  display: flex;
+  flex-direction: column;
+  overflow-anchor: none;
+}
+.ct-editor > * { flex: none; }
+@media (min-width: 960px) {
+  .ct-layout > aside { --ct-editor-height: 600px; min-height: var(--ct-editor-height); }
+  .ct-editor {
+    height: var(--ct-editor-height);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
 .ct-detail h2 { font-weight: 750; font-size: 20px; line-height: 1.35; }
 .ct-detail h3 { font-weight: 700; font-size: 15px; }
 .ct-detail-head { justify-content: space-between; }
@@ -137,7 +157,15 @@
 .ct-error,.ct-source { border-radius: 7px; padding: 9px 12px; }
 .ct-error { background: var(--danger-soft); }
 .ct-source { background: var(--surface-muted); }
-.ct-recent { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; min-height: 40px; }
+.ct-editor > .ct-actions, .ct-recent-section { margin-top: auto; }
+.ct-editor > .ct-actions + .ct-recent-section { margin-top: 0; }
+.ct-recent-list {
+  --ct-recent-height: 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ct-recent-list .ct-help { grid-row: 1 / -1; place-self: center; }
+.ct-recent { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; }
 .ct-recent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .ct-recent small { margin-left: auto; flex: none; font-size: 11px; color: var(--text-muted); }
 .ct-recent:hover span { text-decoration: underline; text-underline-offset: 3px; }
@@ -160,6 +188,12 @@
   .ct-layout { display: block; }
   .ct-dialog { width: min(100%, 600px); margin: auto auto 0; border-radius: 16px 16px 0 0; }
   .ct-dialog .ct-detail { padding: 19px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; }
+  .ct-dialog .ct-editor:has(.ct-recent-section) {
+    min-height: calc(632px + env(safe-area-inset-bottom));
+    padding-block: 16px calc(16px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .ct-recent-list { --ct-recent-height: 44px; }
   .ct-link, .ct-button, .ct-controls .ct-button, .ct-page .ct-field { min-height: 44px; }
   .ct-page .ct-field { font-size: 16px; }
   .ct-dialog .ct-actions { justify-content: space-between; }

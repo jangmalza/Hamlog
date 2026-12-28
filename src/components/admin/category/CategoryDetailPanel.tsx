@@ -3,6 +3,8 @@ import { flattenCategoryTree, getCategoryPathLabel, type CategoryNode, type Cate
 import type { CategoryPost, TransferMode } from '../../../api/categoryApi';
 import { getDescendantIds } from './categoryTreeUtils';
 
+const RECENT_LIMIT = 4;
+
 export interface CategoryForm {
   id: string | null;
   name: string;
@@ -38,7 +40,7 @@ export default function CategoryDetailPanel({ tree, managed, form, posts, busy, 
   const duplicate = tree.nodesByKey.get(normalizeCategoryKey(form.name));
   const invalid = duplicate && duplicate.id !== form.id;
   return (
-    <div className="ct-detail">
+    <div className="ct-detail ct-editor">
       <div className="ct-detail-head">
         <h2>{node ? node.name : '새 카테고리'}</h2>
         {close && <button className="ct-link" disabled={busy} onClick={close}>닫기</button>}
@@ -79,18 +81,20 @@ export default function CategoryDetailPanel({ tree, managed, form, posts, busy, 
             <button className="ct-link danger" disabled={busy} onClick={() => transfer('delete', [node])}>삭제</button>
           </>}
         </div>}
-        <div className="ct-separated">
+        <div className="ct-separated ct-recent-section">
           <div className="ct-detail-head">
             <h3>최근 글</h3>
             <button className="ct-link" onClick={() => onPosts(node)} disabled={busy}>전체 글 보기</button>
           </div>
-          {related.slice(0, 4).map(post => (
-            <button key={post.id} title={post.title} className="ct-recent" disabled={busy} onClick={() => onPost(post.id)}>
-              <span>{post.title.startsWith(`[${node.name}]`) ? post.title.slice(node.name.length + 2).trim() || post.title : post.title}</span>
-              <small>{post.hasEdit ? '수정 초안' : post.status === 'draft' ? '초안' : !post.published ? '예약' : post.publishedAt.slice(0, 10)}</small>
-            </button>
-          ))}
-          {!related.length && <p className="ct-help">직접 연결된 글이 없습니다.</p>}
+          <div className="ct-recent-list" style={{ gridTemplateRows: `repeat(${RECENT_LIMIT}, var(--ct-recent-height))` }}>
+            {related.slice(0, RECENT_LIMIT).map(post => (
+              <button key={post.id} title={post.title} className="ct-recent" disabled={busy} onClick={() => onPost(post.id)}>
+                <span>{post.title.startsWith(`[${node.name}]`) ? post.title.slice(node.name.length + 2).trim() || post.title : post.title}</span>
+                <small>{post.hasEdit ? '수정 초안' : post.status === 'draft' ? '초안' : !post.published ? '예약' : post.publishedAt.slice(0, 10)}</small>
+              </button>
+            ))}
+            {!related.length && <p className="ct-help">직접 연결된 글이 없습니다.</p>}
+          </div>
         </div>
       </>}
     </div>
