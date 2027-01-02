@@ -91,7 +91,9 @@ export async function getCommentsService(postId) {
 
     const comments = await getCommentsByPostId(normalizedPostId);
 
-    const safeComments = comments.filter(comment => !Object.hasOwn(comment, 'hiddenAt')).map(toPublicComment);
+    const safeComments = comments.filter(comment =>
+        !Object.hasOwn(comment, 'hiddenAt') && !Object.hasOwn(comment, 'deletedAt')
+    ).map(toPublicComment);
 
     return { success: true, data: safeComments };
 }

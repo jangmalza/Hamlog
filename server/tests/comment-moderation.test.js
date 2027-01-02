@@ -34,8 +34,11 @@ const list = cookies => request(app).get('/api/comments/moderation').set('Cookie
 test('comment moderation requires authentication and trusted origin before mutations', async () => {
     await request(app).get('/api/comments/moderation').expect(401);
     await request(app).patch('/api/comments/moderation/one').send({ hidden: true }).expect(401);
+    await request(app).post('/api/comments/moderation/bulk').send({ hidden: true }).expect(401);
     await request(app).delete('/api/comments/moderation/one').send({}).expect(401);
     const cookies = await login();
+    await request(app).post('/api/comments/moderation/bulk').set('Cookie', cookies)
+        .set('Origin', 'https://foreign.example').send({ hidden: true, items: [] }).expect(403);
     for (const method of ['patch', 'delete']) {
         await request(app)[method]('/api/comments/moderation/one').set('Cookie', cookies)
             .set('Origin', 'https://foreign.example').send({ expectedVersion: '2026-01-01T00:00:00.000Z', hidden: true }).expect(403);
@@ -67,14 +70,18 @@ test('hide and show are version checked and never expose hidden comments or pass
     assert.deepEqual(Object.keys(visible[0]).sort(), ['id', 'postId', 'author', 'content', 'createdAt'].sort());
 });
 
-test('admin deletion needs a current version but no author password; public password deletion stays intact', async () => {
+test('only a current trash version permits permanent admin deletion and public author deletion stays intact', async () => {
     const cookies = await login();
     const comment = (await list(cookies)).body.comments.find(comment => comment.id === 'two');
     const remove = data => trusted(request(app).delete('/api/comments/moderation/two').set('Cookie', cookies)).send(data);
     await remove({}).expect(428);
     await remove({ expectedVersion: 'old' }).expect(409);
-    await remove({ expectedVersion: comment.moderation.version }).expect(204);
-    await remove({ expectedVersion: comment.moderation.version }).expect(404);
+    await remove({ expectedVersion: comment.moderation.version }).expect(409);
+    const deleted = await patchComment(cookies, comment, { action: 'trash' }).expect(200);
+    await remove({ expectedVersion: comment.moderation.version }).expect(409);
+    const expectedVersion = deleted.body.comment.moderation.version;
+    await remove({ expectedVersion }).expect(204);
+    await remove({ expectedVersion }).expect(404);
     await trusted(request(app).delete('/api/comments/one')).send({ password: 'wrong' }).expect(403);
     await trusted(request(app).delete('/api/comments/one')).send({ password: 'author-password' }).expect(200);
     assert.deepEqual(await readComments(), []);
@@ -101,6 +108,12 @@ const getPage = async (cookies, query) => (
     await request(app).get('/api/comments/moderation').set('Cookie', cookies).query(query).expect(200)
 ).body;
 const ids = page => page.comments.map(comment => comment.id);
+const select = comment => ({ id: comment.id, expectedVersion: comment.moderation.version });
+const patchComment = (cookies, comment, patch) => (
+    trusted(request(app).patch('/api/comments/moderation/' + comment.id).set('Cookie', cookies))
+        .send({ expectedVersion: comment.moderation.version, ...patch })
+);
+const bulk = (cookies, body) => trusted(request(app).post('/api/comments/moderation/bulk').set('Cookie', cookies)).send(body);
 const makeComment = (id, postId, extra = {}) => ({
     id, postId, author: '독자', content: '좋은 글', createdAt: '2026-01-03T12:00:00Z', password: 'private-field', ...extra
 });
@@ -122,7 +135,7 @@ test('moderation counts distinguish actual visibility from manual hiding and ret
         makeComment('i', 'trash', { hiddenAt: '2026-01-04T00:00:00Z' })
     ]);
     const all = await getPage(cookies, {});
-    assert.deepEqual(all.counts, { all: 9, public: 2, hidden: 3, private: 3, trashed: 1 });
+    assert.deepEqual(all.counts, { all: 9, public: 2, hidden: 3, private: 3, trashed: 1, deleted: 0 });
     assert.deepEqual(all.posts.map(item => item.id).sort(), ['draft', 'later', 'missing', 'past', 'published', 'trash']);
     assert.ok(all.posts.every(item => Object.keys(item).sort().join(',') === 'id,title'));
     assert.equal(all.comments.find(item => item.id === 'a').post.slug, 'published-slug');
@@ -140,7 +153,7 @@ test('moderation counts distinguish actual visibility from manual hiding and ret
         assert.deepEqual(page.posts, all.posts);
     }
     const selected = await getPage(cookies, { postId: 'draft', visibility: 'private' });
-    assert.deepEqual(selected.counts, { all: 2, public: 0, hidden: 1, private: 1, trashed: 0 });
+    assert.deepEqual(selected.counts, { all: 2, public: 0, hidden: 1, private: 1, trashed: 0, deleted: 0 });
     assert.deepEqual(ids(selected), ['b']);
     assert.deepEqual((await getPage(cookies, { postId: 'missing' })).posts, all.posts);
 });
@@ -155,7 +168,7 @@ test('moderation searches title, author and content before paging and counting',
     ]);
     const page = await getPage(cookies, { q: ' HELLO    code ', postId: 'post', visibility: 'hidden', pageSize: 1 });
     assert.deepEqual(ids(page), ['b']);
-    assert.deepEqual(page.counts, { all: 2, public: 1, hidden: 1, private: 0, trashed: 0 });
+    assert.deepEqual(page.counts, { all: 2, public: 1, hidden: 1, private: 0, trashed: 0, deleted: 0 });
     assert.equal(page.posts.length, 2);
     assert.deepEqual(ids(await getPage(cookies, { q: '대상 글'.normalize('NFD') })), ['a', 'b', 'c']);
     assert.equal((await getPage(cookies, { q: 'private-field' })).total, 0);
@@ -204,4 +217,107 @@ test('focusId follows the filtered sort order, with stable ties and a requested-
     }
     assert.equal((await getPage(cookies, {})).pageSize, 20);
     assert.equal((await getPage(cookies, { pageSize: 100 })).pageSize, 50);
+});
+
+test('comment trash is separate from post trash and restores each original visibility', async () => {
+    const cookies = await login();
+    const original = await readComments();
+    const { comments } = await getPage(cookies, {});
+    for (const comment of comments) {
+        await patchComment(cookies, comment, { action: 'restore' }).expect(409);
+        await patchComment(cookies, comment, { action: 'trash', hidden: true }).expect(400);
+        await patchComment(cookies, comment, { action: 'unknown' }).expect(400);
+        const deleted = (await patchComment(cookies, comment, { action: 'trash' }).expect(200)).body.comment;
+        assert.equal(deleted.moderation.hidden, comment.moderation.hidden);
+        assert.equal(deleted.moderation.deletedAt, deleted.moderation.version);
+        assert.ok(Date.parse(deleted.moderation.deletedAt) > Date.parse(comment.moderation.version));
+        await patchComment(cookies, deleted, { action: 'trash' }).expect(409);
+        await patchComment(cookies, deleted, { hidden: false }).expect(409);
+        await patchComment(cookies, comment, { action: 'restore' }).expect(409);
+    }
+    // Older readers only look for hiddenAt; rollback must not make trashed content visible.
+    assert.ok((await readComments()).every(comment => Object.hasOwn(comment, 'hiddenAt')));
+    for (const visibility of ['all', 'public', 'hidden', 'private', 'trashed', 'visible']) {
+        const page = await getPage(cookies, { visibility });
+        assert.deepEqual(page.comments, []);
+        assert.equal(page.total, 0);
+        assert.deepEqual(page.counts, { all: 0, public: 0, hidden: 0, private: 0, trashed: 0, deleted: 2 });
+    }
+    assert.deepEqual((await request(app).get('/api/comments?postId=post').expect(200)).body.comments, []);
+    const trash = await getPage(cookies, { visibility: 'deleted' });
+    assert.deepEqual(ids(trash), ['two', 'one']);
+    assert.equal(JSON.stringify(trash).includes('password'), false);
+    const filtered = await getPage(cookies, { visibility: 'deleted', q: '공개', postId: 'post' });
+    assert.deepEqual(ids(filtered), ['one']);
+    assert.equal(filtered.counts.deleted, 1);
+    for (const item of trash.comments) {
+        const restored = (await patchComment(cookies, item, { action: 'restore' }).expect(200)).body.comment;
+        assert.equal(restored.moderation.hidden, item.moderation.hidden);
+        assert.equal(restored.moderation.deletedAt, undefined);
+        assert.ok(Date.parse(restored.moderation.version) > Date.parse(item.moderation.version));
+    }
+    const restored = await readComments();
+    restored.forEach(comment => delete comment.updatedAt);
+    assert.deepEqual(restored, original);
+    assert.deepEqual(ids((await request(app).get('/api/comments?postId=post').expect(200)).body), ['one']);
+});
+
+test('deletedAt alone excludes a comment from public reads and the regular admin list', async () => {
+    const cookies = await login();
+    await writeComments([makeComment('trashed', 'post', { deletedAt: '2026-02-03T03:00:00Z' })]);
+    assert.equal((await getPage(cookies, {})).total, 0);
+    assert.deepEqual(ids(await getPage(cookies, { visibility: 'deleted' })), ['trashed']);
+    assert.deepEqual((await request(app).get('/api/comments?postId=post').expect(200)).body.comments, []);
+});
+
+test('bulk hiding reports partial conflicts, skips unchanged comments and permits only version-matched undo', async () => {
+    const cookies = await login();
+    await writeComments([
+        makeComment('a', 'post'), makeComment('b', 'post', { hiddenAt: '' }),
+        makeComment('c', 'post'), makeComment('d', 'post'), makeComment('e', 'post')
+    ]);
+    const [a, b, c, d, e] = (await getPage(cookies, {})).comments;
+    const deleted = (await patchComment(cookies, d, { action: 'trash' }).expect(200)).body.comment;
+    const items = [select(a), select(b), { id: c.id, expectedVersion: 'stale' }, select(deleted),
+        { id: 'gone', expectedVersion: 'old' }, select(e)];
+    const response = await bulk(cookies, { hidden: true, items }).expect(200);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    const { results } = response.body;
+    assert.deepEqual(results.map(row => row.id), items.map(row => row.id));
+    assert.deepEqual(results.map(row => row.status), ['changed', 'unchanged', 'failed', 'failed', 'failed', 'changed']);
+    assert.equal(results[1].version, b.moderation.version);
+    assert.ok(results.slice(2, 5).every(row => row.message && !row.version));
+    assert.equal(JSON.stringify(results).includes('private-field'), false);
+    assert.deepEqual(ids(await getPage(cookies, { visibility: 'hidden' })), ['a', 'b', 'e']);
+    assert.deepEqual(ids((await request(app).get('/api/comments?postId=post').expect(200)).body), ['c']);
+
+    const hidden = (await getPage(cookies, { visibility: 'hidden' })).comments.find(item => item.id === e.id);
+    const exposed = (await patchComment(cookies, hidden, { hidden: false }).expect(200)).body.comment;
+    await patchComment(cookies, exposed, { hidden: true }).expect(200);
+    const undo = results.filter(row => row.status === 'changed').map(row => ({ id: row.id, expectedVersion: row.version }));
+    const undone = await bulk(cookies, { hidden: false, items: undo }).expect(200);
+    assert.deepEqual(undone.body.results.map(row => row.status), ['changed', 'failed']);
+    assert.deepEqual(ids(await getPage(cookies, { visibility: 'hidden' })), ['b', 'e']);
+    assert.deepEqual(ids(await getPage(cookies, { visibility: 'deleted' })), ['d']);
+});
+
+test('bulk validation rejects malformed or duplicate batches before changing anything and accepts 50 comments', async () => {
+    const cookies = await login();
+    const original = Array.from({ length: 50 }, (_, id) => makeComment(String(id), 'post'));
+    await writeComments(original);
+    const items = (await getPage(cookies, { pageSize: 50 })).comments.map(select);
+    for (const body of [
+        {}, { items }, { hidden: 'true', items }, { hidden: true, action: 'trash', items },
+        { hidden: true, items: [] }, { hidden: true, items: [items[0], null] },
+        { hidden: true, items: [items[0], { id: 'bad' }] },
+        { hidden: true, items: [items[0], items[0]] },
+        { hidden: true, items: [...items, { id: 'extra', expectedVersion: 'future' }] }
+    ]) await bulk(cookies, body).expect(400);
+    assert.deepEqual(await readComments(), original);
+    const body = { hidden: true, items };
+    const both = await Promise.all([bulk(cookies, body).expect(200), bulk(cookies, body).expect(200)]);
+    const outcomes = both.map(result => result.body.results.map(item => item.status));
+    assert.ok(outcomes.some(group => group.length === 50 && group.every(status => status === 'changed')));
+    assert.ok(outcomes.some(group => group.length === 50 && group.every(status => status === 'failed')));
+    assert.equal((await getPage(cookies, { visibility: 'hidden' })).total, 50);
 });

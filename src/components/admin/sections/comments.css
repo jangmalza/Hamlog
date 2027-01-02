@@ -27,7 +27,7 @@ html:has(.comment-workspace) { scrollbar-gutter: stable; }
   align-items: center;
   gap: 12px;
 }
-.cm-heading { margin-bottom: 17px; }
+.cm-heading { margin-bottom: 17px; flex-wrap: wrap; }
 .cm-heading h1 { font-size: 27px; font-weight: 760; letter-spacing: -.045em; outline: none; }
 .cm-heading span, .cm-applied, .cm-period, .cm-byline time, .cm-source, .cm-pages, .cm-info {
   font-size: 13px;
@@ -43,7 +43,10 @@ html:has(.comment-workspace) { scrollbar-gutter: stable; }
   font-size: 14px;
   background: var(--surface);
 }
-.cm-heading button { font-weight: 650; margin-left: auto; padding-inline: 17px; }
+.cm-heading button { font-weight: 650; padding-inline: 17px; }
+.cm-switch { margin-left: auto; }
+.cm-switch small { margin-left: 4px; font-size: 13px; color: var(--text-muted); }
+.cm-trash-note { font-size: 13px; padding-block: 8px 14px; border-bottom: var(--rule); color: var(--text-muted); }
 .cm-filters { min-width: 0; }
 .cm-tabs { border-bottom: var(--rule); gap: 27px; }
 .cm-tabs button {
@@ -76,16 +79,51 @@ html:has(.comment-workspace) { scrollbar-gutter: stable; }
 .cm-applied { flex-wrap: wrap; padding-bottom: 12px; gap: 5px 14px; }
 .cm-applied button { margin-left: auto; }
 .cm-narrow { display: none; }
+.cm-batch, .cm-check, .cm-batch-actions, .cm-result, .cm-deleted {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cm-batch {
+  padding: 4px 10px;
+  min-height: 46px;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-top: var(--rule);
+}
+.cm-batch[data-active=true] {
+  position: sticky;
+  top: var(--admin-header-offset, 60px);
+  z-index: 9;
+  color: var(--text);
+  box-shadow: 0 1px var(--border);
+}
+.cm-check { cursor: pointer; min-height: 36px; }
+.cm-check input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--text); }
+.cm-check input:disabled { cursor: default; }
+.cm-batch-actions { gap: 6px; }
+.cm-batch-actions button { padding-inline: 10px; min-height: 34px; border-radius: 6px; }
+.cm-batch-actions button:not(:last-child) { background: var(--surface); border: var(--rule); }
+.cm-batch-actions button:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cm-list { border-top: var(--rule); overflow-anchor: none; }
 .cm-row {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
+  grid-template-columns: 28px 86px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
   border-bottom: var(--rule);
   padding: 16px 12px 16px 0;
   scroll-margin-top: calc(var(--admin-header-offset, 60px) + 10px);
 }
+.cm-page[data-trash=true] .cm-row { grid-template-columns: 86px minmax(0, 1fr) auto; }
+.cm-row > .cm-check { align-self: start; margin-top: -6px; padding-left: 10px; }
+.cm-row[data-selected=true] { background: var(--surface); }
+.cm-batch[data-active=true] + .cm-list .cm-row { scroll-margin-top: calc(var(--admin-header-offset, 60px) + 58px); }
+.cm-deleted { margin: 6px 0; flex-wrap: wrap; gap: 3px 12px; font-size: 13px; color: var(--text-muted); }
+.cm-deleted time { font-weight: 650; color: var(--text); }
 .cm-row:focus-visible { outline: 2px solid var(--border-strong); outline-offset: -2px; }
 .cm-row[data-highlight=true] { background: var(--surface); box-shadow: inset 3px 0 var(--text); }
 .cm-state {
@@ -152,13 +190,22 @@ html:has(.comment-workspace) { scrollbar-gutter: stable; }
   max-width: 92vw;
   padding: 11px 20px;
   border-radius: 8px;
-  pointer-events: none;
 }
+.cm-result { justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; }
+.cm-notice:not(:has(button)) { pointer-events: none; }
+.cm-result p { margin-right: auto; }
+.cm-result button { min-height: 32px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+.cm-notice button:focus-visible { outline-color: var(--bg); }
+.cm-failures { max-height: min(30dvh, 220px); overflow: auto; max-width: 450px; font-size: 13px; }
+.cm-failures li { margin-top: 8px; padding-block: 8px; border-top: 1px solid color-mix(in srgb, var(--bg) 30%, transparent); }
+.cm-failures strong { font-weight: 600; }
+.cm-failures p { margin-top: 3px; }
 @media (max-width: 820px) {
   .cm-page { margin-inline: 7px; padding-top: 2px; }
-  .cm-heading { margin-bottom: 8px; gap: 9px; }
+  .cm-heading { margin-bottom: 8px; gap: 7px; }
   .cm-heading h1 { font-size: 23px; }
-  .cm-heading button { min-height: 36px; font-size: 13px; padding-inline: 12px; }
+  .cm-heading button { min-height: 36px; font-size: 13px; padding-inline: 9px; }
+  .cm-switch small { font-size: 12px; margin-left: 1px; }
   .cm-tabs { justify-content: space-between; gap: 6px; }
   .cm-tabs button { font-size: 14px; }
   .cm-tools { grid-template-columns: minmax(0, 1fr) auto; margin-block: 12px; }
@@ -176,10 +223,17 @@ html:has(.comment-workspace) { scrollbar-gutter: stable; }
   .cm-period label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .cm-tools .cm-period input { width: 100%; padding-inline: 5px; font-size: 13px; }
   .cm-period button { text-align: left; }
-  .cm-row { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 0 8px; gap: 5px 8px; }
+  .cm-batch { padding: 4px 6px; gap: 3px; }
+  .cm-batch-actions { gap: 4px; }
+  .cm-batch-actions button { padding-inline: 7px; }
+  .cm-check { gap: 6px; }
+  .cm-row { grid-template-columns: 24px minmax(0, 1fr) auto; padding: 14px 0 8px; gap: 5px 8px; }
+  .cm-row > .cm-check { grid-area: 1 / 1; margin-block: -6px; padding-left: 6px; }
+  .cm-page[data-trash=true] .cm-row { grid-template-columns: minmax(0, 1fr) auto; }
   .cm-body { display: contents; }
-  .cm-state { grid-area: 1 / 2; justify-self: end; }
-  .cm-byline { grid-area: 1 / 1; }
+  .cm-state { grid-area: 1 / -2; justify-self: end; }
+  .cm-byline { grid-area: 1 / -3; }
+  .cm-deleted { grid-column: 1 / -1; margin-block: 0; font-size: 12px; }
   .cm-byline h3 { font-size: 14px; }
   .cm-text, .cm-more, .cm-source, .cm-actions, .cm-confirm { grid-column: 1 / -1; margin: 0; }
   .cm-text { font-size: 14px; }
@@ -193,4 +247,12 @@ html:has(.comment-workspace) { scrollbar-gutter: stable; }
   .cm-tabs small { display: block; margin: 1px 0 0; font-size: 12px; }
   .cm-page { letter-spacing: -.025em; }
   .cm-heading span, .cm-applied { font-size: 12px; }
+  .cm-notice { padding: 9px 12px; font-size: 13px; }
+}
+@media (max-width: 375px) {
+  .cm-heading h1 { font-size: 20px; }
+  .cm-heading button { padding-inline: 6px; font-size: 12px; }
+  .cm-batch { font-size: 12px; }
+  .cm-batch-actions button { padding-inline: 5px; }
+  .cm-tabs button { font-size: 12px; }
 }

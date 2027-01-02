@@ -1,12 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getSiteTimeZone } from '../../../utils/siteTime';
+import { CommentBatch, CommentFeedback } from './CommentBatch';
 import CommentFilters from './CommentFilters';
 import CommentRow from './CommentRow';
 import { useCommentList } from './useCommentList';
 import './comments.css';
 
 export default function CommentModerationSection() {
-  const { query, data, posts, change, refresh, act, disabled, loading, busy, needsRefresh, error, notice } = useCommentList();
+  const { query, data, posts, change, refresh, act, disabled, loading, busy, needsRefresh, error, outcome, dismiss } = useCommentList();
+  const inTrash = query.visibility === 'deleted';
+  const [selection, setSelection] = useState<Set<string>>(new Set());
+  const selected = data?.comments.filter(row => selection.has(row.id)) ?? [];
+  const select = (id: string, checked: boolean) => setSelection(current => {
+    const next = new Set(current);
+    if (checked) next.add(id);
+    else next.delete(id);
+    return next;
+  });
   const [deleteTarget, setDeleteTarget] = useState<string>();
   const [highlight, setHighlight] = useState<string>();
   const list = useRef<HTMLUListElement>(null);
@@ -22,6 +32,8 @@ export default function CommentModerationSection() {
   }), []);
 
   useEffect(() => { setDeleteTarget(undefined); }, [query]);
+  // A selection belongs only to the page and comment versions the user saw.
+  useLayoutEffect(() => { setSelection(previous => previous.size ? new Set() : previous); }, [data]);
   useEffect(() => {
     if (!highlight) return;
     const timer = setTimeout(() => setHighlight(undefined), 3200);
@@ -72,10 +84,15 @@ export default function CommentModerationSection() {
   }, [data, page, query.focusId, busy, loading]);
 
   const focusMissing = query.focusId && data && !data.comments.some(c => c.id === query.focusId);
-  return <section aria-labelledby="comment-moderation-title" className="cm-page">
+  return <section aria-labelledby="comment-moderation-title" className="cm-page" data-trash={inTrash}>
     <header className="cm-heading">
-      <h1 ref={heading} id="comment-moderation-title" tabIndex={-1}>댓글 관리</h1>
+      <h1 ref={heading} id="comment-moderation-title" tabIndex={-1}>{inTrash ? '댓글 휴지통' : '댓글 관리'}</h1>
       {data && <span>총 {data.total}개</span>}
+      <button type="button" className="cm-switch" disabled={!!busy}
+        aria-label={inTrash ? '댓글 목록으로' : '댓글 휴지통'}
+        onClick={() => change({ visibility: inTrash ? 'all' : 'deleted' }, false)}>
+        {inTrash ? '댓글 목록으로' : <>댓글 휴지통 <small>{data?.counts?.deleted ?? '–'}</small></>}
+      </button>
       <button type="button" onClick={() => { setDeleteTarget(undefined); void refresh(); }}
         disabled={loading || !!busy} aria-label="댓글 새로고침">새로고침</button>
     </header>
@@ -84,23 +101,31 @@ export default function CommentModerationSection() {
       <p>{error} {needsRefresh && data && '이전 조회 결과입니다.'}</p>
       {needsRefresh && <button type="button" onClick={() => void refresh()} disabled={loading || !!busy}>댓글 목록 다시 시도</button>}
     </div>}
-    {notice && <p role="status" className="cm-notice">{notice}</p>}
+    {outcome && <CommentFeedback outcome={outcome} disabled={disabled} dismiss={dismiss}
+      undo={() => { if (outcome.undo) void act({ action: 'undo', undo: outcome.undo }); }} />}
     {loading && <p role="status" className={data ? 'sr-only' : 'cm-empty'}>댓글 목록을 불러오는 중입니다.</p>}
     {focusMissing && !error && <p className="cm-info">선택한 댓글을 찾지 못했습니다. 댓글이 삭제되었을 수 있습니다.</p>}
+    {!inTrash && data && data.comments.length > 0 &&
+      <CommentBatch total={data.comments.length} selected={selected} disabled={disabled} processing={busy?.action === 'bulk'}
+        selectAll={checked => setSelection(new Set(checked ? data.comments.map(comment => comment.id) : []))}
+        apply={hidden => { void act({ action: 'bulk', comments: selected, hidden }); }} />}
     <ul ref={list} aria-label="관리할 댓글" aria-busy={loading || !!busy} className="cm-list">
       {data?.comments.map((comment, index) => <CommentRow key={comment.id} comment={comment} time={time}
         disabled={disabled} focused={highlight === comment.id}
-        processing={busy?.id === comment.id ? busy.remove ? 'delete' : 'toggle' : undefined}
+        selected={selection.has(comment.id)} select={checked => select(comment.id, checked)}
+        processing={busy && 'comment' in busy && busy.comment.id === comment.id ? busy.action : undefined}
         confirming={deleteTarget === comment.id}
         confirm={open => setDeleteTarget(open ? comment.id : undefined)}
-        act={async remove => {
+        act={async action => {
           const item = list.current!.children[index];
           anchor.current = { id: comment.id, index, top: item.getBoundingClientRect().top };
-          if (await act(comment, remove)) setDeleteTarget(undefined);
+          if (await act({ comment, action })) setDeleteTarget(undefined);
         }} />)}
     </ul>
     {!loading && !error && data?.comments.length === 0 &&
-      <p className="cm-empty">{posts.length ? '선택한 조건에 맞는 댓글이 없습니다.' : '아직 등록된 댓글이 없습니다.'}</p>}
+      <p className="cm-empty">{query.q || query.postId || query.from || query.to
+        ? '선택한 조건에 맞는 댓글이 없습니다.' : inTrash ? '댓글 휴지통이 비어 있습니다.'
+          : data.counts?.all ? '선택한 조건에 맞는 댓글이 없습니다.' : '아직 등록된 댓글이 없습니다.'}</p>}
     {data && data.total > 0 && <nav aria-label="댓글 페이지" className="cm-pages">
       <button type="button" disabled={loading || !!busy || page <= 1}
         onClick={() => change({ page: page - 1 })}>이전 댓글</button>

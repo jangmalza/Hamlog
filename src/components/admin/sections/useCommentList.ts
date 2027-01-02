@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { deleteModeratedComment, fetchModerationComments, setCommentHidden } from '../../../api/commentModerationApi';
-import type { CommentModerationPage, CommentQuery, CommentVisibilityFilter, ModeratedComment } from '../../../types/comment';
+import { fetchModerationComments } from '../../../api/commentModerationApi';
+import type { CommentModerationPage, CommentQuery, CommentVisibilityFilter } from '../../../types/comment';
+import { performCommentAction, type CommentCommand, type CommentOutcome } from './commentActions';
 
 export const visibilityLabels = {
-  all: '전체', public: '공개', hidden: '숨김', private: '원문 비공개', trashed: '휴지통'
+  all: '전체', public: '공개', hidden: '숨김', private: '원문 비공개', trashed: '원문 휴지통'
 } as const;
-export const visibilityTabs = Object.keys(visibilityLabels) as CommentVisibilityFilter[];
+export const visibilityTabs = Object.keys(visibilityLabels) as (keyof typeof visibilityLabels)[];
 
 const fields = {
   page: 'cmPage', visibility: 'cmStatus', pageSize: 'cmSize', sort: 'cmSort',
@@ -16,10 +17,12 @@ const defaults: CommentQuery = { page: 1, visibility: 'all', pageSize: 20, sort:
 
 function readQuery(params: URLSearchParams): CommentQuery {
   const page = Number(params.get(fields.page));
-  const visibility = visibilityTabs.find(key => key === params.get(fields.visibility));
+  const status = params.get(fields.visibility);
+  const visibility: CommentVisibilityFilter = status === 'deleted' ? 'deleted'
+    : visibilityTabs.find(key => key === status) ?? 'all';
   return {
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
-    visibility: visibility ?? 'all',
+    visibility,
     pageSize: params.get(fields.pageSize) === '50' ? 50 : 20,
     sort: params.get(fields.sort) === 'oldest' ? 'oldest' : 'newest',
     q: params.get(fields.q) ?? '',
@@ -36,10 +39,10 @@ export function useCommentList() {
   const key = params.toString();
   const [result, setResult] = useState<{ key: string; data: CommentModerationPage }>();
   const [pending, setPending] = useState(true);
-  const [busy, setBusy] = useState<{ id: string; remove: boolean }>();
+  const [busy, setBusy] = useState<CommentCommand>();
   const [readError, setReadError] = useState('');
   const [writeError, setWriteError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [outcome, setOutcome] = useState<CommentOutcome>();
   const request = useRef<AbortController>();
   const writing = useRef(false);
   const data = result?.key === key ? result.data : undefined;
@@ -84,30 +87,33 @@ export function useCommentList() {
   }, [query, key, change]);
 
   useEffect(() => {
-    setNotice('');
     void refresh();
     return () => request.current?.abort();
   }, [refresh]);
 
   useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 3500);
+    if (!outcome) return;
+    // Failed rows stay available for inspection until explicitly dismissed.
+    if (outcome.failures?.length && !outcome.undo) return;
+    const timer = window.setTimeout(() => {
+      setOutcome(outcome.failures?.length ? { ...outcome, undo: undefined } : undefined);
+    }, outcome.undo ? 10000 : 4000);
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [outcome]);
 
   const disabled = loading || !!busy || !!readError;
-  const act = async (comment: ModeratedComment, remove: boolean) => {
+  const act = async (command: CommentCommand) => {
     if (writing.current || disabled) return false;
     writing.current = true;
-    setBusy({ id: comment.id, remove });
-    setNotice('');
+    setBusy(command);
+    setOutcome(undefined);
     setWriteError('');
     const original = request.current;
     try {
+      let result: CommentOutcome | undefined;
       let message = '';
       try {
-        if (remove) await deleteModeratedComment(comment);
-        else await setCommentHidden(comment, !comment.moderation.hidden);
+        result = await performCommentAction(command);
       } catch (reason) {
         message = reason instanceof Error ? reason.message : '댓글 관리 작업에 실패했습니다.';
       }
@@ -117,12 +123,11 @@ export function useCommentList() {
       const refreshResult = refresh();
       const read = request.current;
       const refreshed = await refreshResult;
-      if (read?.signal.aborted) return false;
+      if (read?.signal.aborted && !refreshed) return false;
       if (message) {
         setWriteError(message + (refreshed ? ' 최신 목록을 확인한 뒤 다시 시도해 주세요.' : ' 목록을 다시 불러온 뒤 진행해 주세요.'));
       } else {
-        setNotice(remove ? '댓글을 영구삭제했습니다.'
-          : comment.moderation.hidden ? '숨김을 해제했습니다. 원문이 공개된 경우에만 보입니다.' : '댓글을 숨겼습니다.');
+        setOutcome(result);
       }
       return true;
     } finally {
@@ -133,6 +138,6 @@ export function useCommentList() {
 
   return {
     query, change, data, posts: result?.data.posts ?? [], loading, disabled, busy,
-    error: writeError || readError, needsRefresh: !!readError, notice, act, refresh
+    error: writeError || readError, needsRefresh: !!readError, outcome, dismiss: () => setOutcome(undefined), act, refresh
   };
 }
