@@ -6,7 +6,12 @@ export interface Comment {
     createdAt: string;
 }
 
-export type CommentVisibilityFilter = 'all' | 'public' | 'hidden' | 'private' | 'trashed';
+export type CommentVisibilityFilter = 'all' | 'public' | 'hidden' | 'private' | 'trashed' | 'deleted';
+export type CommentAction = 'toggle' | 'trash' | 'restore' | 'delete';
+export type CommentTarget = { id: string; expectedVersion: string };
+export type CommentResult =
+    | { id: string; status: 'changed' | 'unchanged'; version: string }
+    | { id: string; status: 'failed'; message: string };
 
 export interface CommentQuery {
     page: number;
@@ -25,6 +30,7 @@ export interface ModeratedComment extends Comment {
         hidden: boolean;
         version: string;
         updatedAt?: string;
+        deletedAt?: string;
     };
     post: {
         id: string;

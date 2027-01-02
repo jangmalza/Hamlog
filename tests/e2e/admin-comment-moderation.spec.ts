@@ -8,6 +8,17 @@ const fixtureComment = (id: string, hidden = false): ModeratedComment => ({
   post: { id: `post-${id}`, title: `원문 제목 ${id}`, slug: 'test-' + id, status: 'published', publicVisible: true }
 });
 
+const removedComment = (id: string) => {
+  const comment = fixtureComment(id);
+  const deletedAt = '2026-10-02T13:00:00.000Z';
+  comment.moderation = { hidden: false, version: deletedAt, deletedAt };
+  return comment;
+};
+
+const commentRow = (page: Page, id: string) => page.getByTestId('moderation-comment-' + id);
+const pageSelection = (page: Page) => page.getByRole('checkbox', { name: '현재 페이지 전체 선택', exact: true });
+const selectedAction = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
 const deferred = () => {
   let resolve = () => {};
   const promise = new Promise<void>(done => { resolve = done; });
@@ -34,8 +45,13 @@ async function listResponse(route: Route, items: ModeratedComment[]) {
   const page = Number(params.get('page') ?? 1);
   const pageSize = Number(params.get('pageSize') ?? 20);
   const visibility = params.get('visibility') ?? 'all';
-  const counts = { all: items.length, public: 0, private: 0, hidden: 0, trashed: 0 };
+  const counts = { all: 0, public: 0, private: 0, hidden: 0, trashed: 0, deleted: 0 };
   const filtered = items.filter(comment => {
+    if (comment.moderation.deletedAt) {
+      counts.deleted++;
+      return visibility === 'deleted';
+    }
+    counts.all++;
     const state = comment.moderation.hidden ? 'hidden' : comment.post.status === 'trashed' ? 'trashed'
       : comment.post.publicVisible ? 'public' : 'private';
     counts[state]++;
@@ -140,7 +156,7 @@ test('hide and unhide are versioned single-flight operations without a commenter
 });
 
 test('permanent deletion requires confirmation, supports keyboard cancellation and preserves other comments', async ({ page }) => {
-  let items = [fixtureComment('delete'), fixtureComment('keep')];
+  let items = [removedComment('delete'), removedComment('keep'), fixtureComment('active')];
   const pending = deferred();
   let deletes = 0;
   await mockAdmin(page, async route => {
@@ -152,8 +168,14 @@ test('permanent deletion requires confirmation, supports keyboard cancellation a
     items = items.filter(comment => comment.id !== 'delete');
     return route.fulfill({ status: 204 });
   });
+  await expect(commentRow(page, 'active')).toBeVisible();
+  await expect(page.getByRole('button', { name: '댓글 영구삭제' })).toHaveCount(0);
+  await selectedAction(page, '댓글 휴지통').click();
   const row = page.getByTestId('moderation-comment-delete');
   const trigger = row.getByRole('button', { name: '댓글 영구삭제', exact: true });
+  await expect(trigger).toBeVisible();
+  await expect(commentRow(page, 'active')).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
   await trigger.click();
   const confirmation = row.getByRole('group', { name: '댓글 영구삭제 확인', exact: true });
   await expect(confirmation).toBeVisible();
@@ -171,7 +193,7 @@ test('permanent deletion requires confirmation, supports keyboard cancellation a
   await expect(row).toHaveCount(0);
   await expect(page.getByTestId('moderation-comment-keep')).toContainText('댓글 본문 keep');
   await expect(page.getByRole('status')).toHaveText('댓글을 영구삭제했습니다.');
-  await expect(page.getByTestId('moderation-comment-keep').getByRole('button', { name: '댓글 숨기기' })).toBeFocused();
+  await expect(commentRow(page, 'keep').getByRole('button', { name: '복원' })).toBeFocused();
   expect(deletes).toBe(1);
 });
 
@@ -218,7 +240,7 @@ test('an uncertain write blocks further actions until a fresh moderation list is
   await row.getByRole('button', { name: '댓글 숨기기', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('목록을 다시 불러온 뒤 진행해 주세요.');
   await expect(row.getByRole('button', { name: '댓글 숨기기', exact: true })).toBeDisabled();
-  await expect(row.getByRole('button', { name: '댓글 영구삭제', exact: true })).toBeDisabled();
+  await expect(row.getByRole('button', { name: '휴지통으로 이동', exact: true })).toBeDisabled();
   expect(writes).toBe(1);
   failReads = false;
   await page.getByRole('button', { name: '댓글 목록 다시 시도', exact: true }).click();
@@ -315,4 +337,172 @@ test('retains a combined query across refreshes and expands mobile three-line pr
   expect(Object.fromEntries(reads.at(-1)!)).toMatchObject(query);
   await page.getByRole('button', { name: '필터 초기화' }).click();
   await expect(page).toHaveURL(/admin\?section=comments$/);
+});
+
+test('a hidden comment moves to its own trash and restores with its prior visibility', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  const comment = fixtureComment('hidden', true);
+  const other = fixtureComment('other');
+  other.post = { ...other.post, status: 'trashed', publicVisible: false };
+  const actions: string[] = [];
+  await mockAdmin(page, async route => {
+    const req = route.request();
+    if (req.method() === 'GET') return listResponse(route, [comment, other]);
+    expect(req.method()).toBe('PATCH');
+    const action = actions.length === 0 ? 'trash' : 'restore';
+    expect(req.postDataJSON()).toEqual({ action, expectedVersion: comment.moderation.version });
+    actions.push(action);
+    const version = '2026-10-02T13:0' + actions.length + ':00.000Z';
+    comment.moderation = { hidden: true, version, deletedAt: action === 'trash' ? version : undefined };
+    return route.fulfill({ json: { comment } });
+  });
+  const row = commentRow(page, 'hidden');
+  await row.getByRole('button', { name: '휴지통으로 이동' }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText('총 1개', { exact: true })).toBeVisible();
+  await expect(commentRow(page, 'other')).toBeVisible();
+  await selectedAction(page, '댓글 휴지통').click();
+  await expect(row).toContainText('삭제 일시');
+  await page.reload();
+  await expect(row).toContainText('삭제 일시');
+  await expect(commentRow(page, 'other')).toHaveCount(0);
+  await expect(row.getByRole('link', { name: '댓글 보기' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: '숨김 해제' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await row.getByRole('button', { name: '복원', exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await selectedAction(page, '댓글 목록으로').click();
+  await expect(row.getByRole('button', { name: '숨김 해제' })).toBeEnabled();
+  await expect(row.getByRole('link', { name: '댓글 보기' })).toHaveCount(0);
+  expect(actions).toEqual(['trash', 'restore']);
+});
+
+test('hide undo works after the row leaves the public tab and uses the returned version', async ({ page }) => {
+  const comment = fixtureComment('undo');
+  const writes: unknown[] = [];
+  await mockAdmin(page, async route => {
+    if (route.request().method() === 'GET') return listResponse(route, [comment]);
+    expect(route.request().method()).toBe('PATCH');
+    writes.push(route.request().postDataJSON());
+    comment.moderation = { hidden: writes.length === 1, version: 'changed-' + writes.length };
+    return route.fulfill({ json: { comment } });
+  });
+  await selectedAction(page, '공개 1').click();
+  const row = commentRow(page, 'undo');
+  await row.getByRole('button', { name: '댓글 숨기기' }).click();
+  await expect(row).toHaveCount(0);
+  await selectedAction(page, '실행 취소').click();
+  await expect(row.getByRole('button', { name: '댓글 숨기기' })).toBeEnabled();
+  expect(writes).toEqual([
+    { hidden: true, expectedVersion: comment.createdAt },
+    { hidden: false, expectedVersion: 'changed-1' }
+  ]);
+});
+
+test('page selection clears on navigation, and only selected comments are unhidden', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  const items = Array.from({ length: 21 }, (_, index) => fixtureComment(String(index + 1), true));
+  const writes: unknown[] = [];
+  await mockAdmin(page, async route => {
+    if (route.request().method() === 'GET') return listResponse(route, items);
+    expect(route.request().method()).toBe('POST');
+    expect(new URL(route.request().url()).pathname).toBe('/api/comments/moderation/bulk');
+    writes.push(route.request().postDataJSON());
+    const results = items.slice(0, 2).map(item => {
+      item.moderation = { hidden: false, version: 'new-' + item.id };
+      return { id: item.id, status: 'changed', version: item.moderation.version };
+    });
+    return route.fulfill({ json: { results } });
+  });
+  const all = pageSelection(page);
+  await all.check();
+  await expect(page.locator('li input[type="checkbox"]:checked')).toHaveCount(20);
+  await expect(selectedAction(page, '선택 숨기기')).toBeDisabled();
+  await selectedAction(page, '다음 댓글').click();
+  await expect(commentRow(page, '21')).toBeVisible();
+  await expect(all).not.toBeChecked();
+  await all.check();
+  await selectedAction(page, '숨김 21').click();
+  await expect(commentRow(page, '1')).toBeVisible();
+  await expect(all).not.toBeChecked();
+  await all.check();
+  await selectedAction(page, '선택 해제').click();
+  await expect(page.locator('input[type="checkbox"]:checked')).toHaveCount(0);
+  await commentRow(page, '1').getByRole('checkbox').check();
+  await commentRow(page, '2').getByRole('checkbox').check();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await selectedAction(page, '선택 숨김 해제').click();
+  await expect(page.getByText('총 19개', { exact: true })).toBeVisible();
+  await expect(commentRow(page, '1')).toHaveCount(0);
+  await expect(commentRow(page, '2')).toHaveCount(0);
+  await expect(commentRow(page, '3')).toBeVisible();
+  expect(writes).toEqual([{ hidden: false, items: [
+    { id: '1', expectedVersion: items[0].createdAt }, { id: '2', expectedVersion: items[1].createdAt }
+  ] }]);
+});
+
+test('mixed bulk result lists failures, guards duplicate clicks and undoes only successful changes', async ({ page }) => {
+  const changed = fixtureComment('changed');
+  const unchanged = fixtureComment('unchanged', true);
+  const failed = fixtureComment('failed');
+  const items = [changed, unchanged, failed];
+  const original = items.map(item => ({ id: item.id, expectedVersion: item.moderation.version }));
+  const pending = deferred();
+  const writes: unknown[] = [];
+  await mockAdmin(page, async route => {
+    if (route.request().method() === 'GET') return listResponse(route, items);
+    expect(route.request().method()).toBe('POST');
+    expect(new URL(route.request().url()).pathname).toBe('/api/comments/moderation/bulk');
+    writes.push(route.request().postDataJSON());
+    await pending.promise;
+    const hiding = writes.length === 1;
+    changed.moderation = { hidden: hiding, version: hiding ? 'after-hide' : 'after-undo' };
+    const saved = { id: changed.id, status: 'changed', version: changed.moderation.version };
+    const results = hiding ? [
+      saved,
+      { id: unchanged.id, status: 'unchanged', version: unchanged.moderation.version },
+      { id: failed.id, status: 'failed', message: '다른 탭에서 수정한 댓글입니다.' }
+    ] : [saved];
+    return route.fulfill({ json: { results } });
+  });
+  await pageSelection(page).check();
+  await callTwiceInSameTurn(selectedAction(page, '선택 숨기기'));
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(pageSelection(page)).toBeDisabled();
+  pending.resolve();
+  await expect(page.getByText(/다른 탭에서 수정한 댓글입니다/).first()).toBeVisible();
+  await expect(commentRow(page, changed.id).getByRole('button', { name: '숨김 해제' })).toBeEnabled();
+  await selectedAction(page, '실행 취소').click();
+  await expect(commentRow(page, changed.id).getByRole('button', { name: '댓글 숨기기' })).toBeEnabled();
+  await expect(commentRow(page, unchanged.id).getByRole('button', { name: '숨김 해제' })).toBeEnabled();
+  expect(writes).toEqual([
+    { hidden: true, items: original },
+    { hidden: false, items: [{ id: changed.id, expectedVersion: 'after-hide' }] }
+  ]);
+});
+
+test('lost bulk response requires a fresh read without replaying the write or offering undo', async ({ page }) => {
+  const items = [fixtureComment('first'), fixtureComment('second')];
+  let failReads = false;
+  let writes = 0;
+  await mockAdmin(page, async route => {
+    if (route.request().method() === 'GET') {
+      if (failReads) return route.fulfill({ status: 500, json: { message: '재조회 실패' } });
+      return listResponse(route, items);
+    }
+    writes++;
+    failReads = true;
+    items[0].moderation = { hidden: true, version: 'saved-before-timeout' };
+    return route.fulfill({ status: 504, json: { message: '처리 결과를 확인할 수 없습니다.' } });
+  });
+  await pageSelection(page).check();
+  await selectedAction(page, '선택 숨기기').click();
+  await expect(selectedAction(page, '댓글 목록 다시 시도')).toBeEnabled();
+  await expect(pageSelection(page)).toBeDisabled();
+  await expect(selectedAction(page, '실행 취소')).toHaveCount(0);
+  failReads = false;
+  await selectedAction(page, '댓글 목록 다시 시도').click();
+  await expect(commentRow(page, 'first').getByRole('button', { name: '숨김 해제' })).toBeEnabled();
+  await expect(commentRow(page, 'second').getByRole('button', { name: '댓글 숨기기' })).toBeEnabled();
+  expect(writes).toBe(1);
 });

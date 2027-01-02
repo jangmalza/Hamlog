@@ -82,6 +82,7 @@ test('origin admin pages and every sensitive API reject unauthenticated requests
         ['get', '/admin/api/posts/trash/list'], ['post', '/admin/api/posts/missing/trash/restore'], ['delete', '/admin/api/posts/missing/permanent'],
         ['get', '/api/comments/moderation'], ['patch', '/api/comments/moderation/missing'], ['delete', '/api/comments/moderation/missing'],
         ['get', '/admin/api/comments/moderation'], ['patch', '/admin/api/comments/moderation/missing'], ['delete', '/admin/api/comments/moderation/missing'],
+        ['post', '/api/comments/moderation/bulk'], ['post', '/admin/api/comments/moderation/bulk'],
         ['post', '/api/categories'], ['patch', '/api/categories/reorder'], ['delete', '/api/categories/missing'],
         ['put', '/api/profile'], ['post', '/api/uploads'], ['get', '/api/uploads/unused'],
         ['delete', '/api/uploads/unused'], ['get', '/api/analytics/summary'], ['get', '/api/preview']
@@ -208,7 +209,16 @@ test('Access comment moderation hides public content and keeps origin/version ch
     await request(app).delete(`/admin/api/comments/moderation/${comment.id}`).set(headers)
         .send({ expectedVersion: target.moderation.version }).expect(409);
     await request(app).delete(`/admin/api/comments/moderation/${comment.id}`).set(headers)
-        .send({ expectedVersion: hidden.moderation.version }).expect(204);
+        .send({ expectedVersion: hidden.moderation.version }).expect(409);
+    const payload = { hidden: false, items: [{ id: comment.id, expectedVersion: hidden.moderation.version }] };
+    await request(app).post('/admin/api/comments/moderation/bulk').set(headers)
+        .set('Origin', 'https://foreign.test').send(payload).expect(403);
+    const result = await request(app).post('/admin/api/comments/moderation/bulk').set(headers).send(payload).expect(200);
+    assert.equal(result.body.results[0].status, 'changed');
+    const deleted = (await request(app).patch(`/admin/api/comments/moderation/${comment.id}`).set(headers)
+        .send({ action: 'trash', expectedVersion: result.body.results[0].version }).expect(200)).body.comment;
+    await request(app).delete(`/admin/api/comments/moderation/${comment.id}`).set(headers)
+        .send({ expectedVersion: deleted.moderation.version }).expect(204);
     await request(app).delete(`/admin/api/posts/${created.body.id}`).set(headers).expect(204);
 });
 

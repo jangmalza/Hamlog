@@ -15,6 +15,7 @@ export default function CommentFilters({ query, counts, posts, busy, change }: P
   const [composing, setComposing] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const dateFilter = !!(query.from || query.to);
+  const inTrash = query.visibility === 'deleted';
   const filtered = Boolean(query.q || query.postId || dateFilter
     || query.sort === 'oldest' || query.pageSize !== 20);
 
@@ -45,13 +46,14 @@ export default function CommentFilters({ query, counts, posts, busy, change }: P
 
   return <fieldset className="cm-filters" disabled={busy}>
     <legend className="sr-only">댓글 검색 및 필터</legend>
-    <nav className="cm-tabs" aria-label="댓글 표시 상태">
+    {inTrash ? <p className="cm-trash-note">복원하면 삭제 전 숨김 상태가 유지됩니다. 영구삭제한 댓글은 복구할 수 없습니다.</p>
+      : <nav className="cm-tabs" aria-label="댓글 표시 상태">
       {visibilityTabs.map(status => <button key={status} type="button"
         aria-pressed={query.visibility === status}
         onClick={() => change({ visibility: status })}>
         {visibilityLabels[status]} <small>{counts?.[status] ?? '–'}</small>
       </button>)}
-    </nav>
+    </nav>}
     <div className="cm-tools">
       <input type="search" aria-label="댓글 검색" placeholder="댓글 내용, 작성자, 글 제목 검색" maxLength={120}
         value={text} onChange={e => setText(e.target.value)}
@@ -88,7 +90,7 @@ export default function CommentFilters({ query, counts, posts, busy, change }: P
       </span>}
       <button type="button" onClick={() => {
         setText('');
-        change({ visibility: 'all', postId: '', q: '', from: '', to: '', sort: 'newest', pageSize: 20 });
+        change({ visibility: inTrash ? 'deleted' : 'all', postId: '', q: '', from: '', to: '', sort: 'newest', pageSize: 20 });
       }}>필터 초기화</button>
     </div>}
   </fieldset>;
