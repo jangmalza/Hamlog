@@ -75,7 +75,8 @@ export function reauthenticate(manual = false): string {
     const url = new URL('/admin', location.origin);
     const current = new URLSearchParams(location.search);
     for (const name of ['section', 'post', 'new', 'history', 'order', 'q', 'status', 'category', 'descendants',
-      'series', 'tag', 'featured', 'review', 'date', 'from', 'to', 'sort', 'page', 'size']) {
+      'series', 'tag', 'featured', 'review', 'date', 'from', 'to', 'sort', 'page', 'size',
+      'commentId', 'cmQ', 'cmPost', 'cmFrom', 'cmTo', 'cmSort', 'cmStatus', 'cmPage', 'cmSize']) {
       const value = current.get(name);
       if (value) url.searchParams.set(name, value);
     }

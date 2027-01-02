@@ -1,11 +1,14 @@
 import { requestJson, requestVoid } from './client';
-import type { CommentModerationPage, CommentVisibilityFilter, ModeratedComment } from '../types/comment';
+import type { CommentModerationPage, CommentQuery, ModeratedComment } from '../types/comment';
 
 export function fetchModerationComments(
-  { page, visibility }: { page: number; visibility: CommentVisibilityFilter },
+  { page, visibility, pageSize = 20, ...filters }: CommentQuery,
   signal?: AbortSignal
 ): Promise<CommentModerationPage> {
-  const query = new URLSearchParams({ page: String(page), pageSize: '20', visibility });
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize), visibility });
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) query.set(name, value);
+  }
   return requestJson(`/comments/moderation?${query}`, { cache: 'no-store', signal });
 }
 

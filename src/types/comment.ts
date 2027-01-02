@@ -6,7 +6,19 @@ export interface Comment {
     createdAt: string;
 }
 
-export type CommentVisibilityFilter = 'all' | 'visible' | 'hidden';
+export type CommentVisibilityFilter = 'all' | 'public' | 'hidden' | 'private' | 'trashed';
+
+export interface CommentQuery {
+    page: number;
+    visibility: CommentVisibilityFilter;
+    pageSize?: number;
+    sort?: 'newest' | 'oldest';
+    q?: string;
+    postId?: string;
+    from?: string;
+    to?: string;
+    focusId?: string;
+}
 
 export interface ModeratedComment extends Comment {
     moderation: {
@@ -17,6 +29,7 @@ export interface ModeratedComment extends Comment {
     post: {
         id: string;
         title: string;
+        slug?: string;
         status: 'draft' | 'scheduled' | 'published' | 'trashed' | 'missing';
         publicVisible: boolean;
     };
@@ -24,6 +37,8 @@ export interface ModeratedComment extends Comment {
 
 export interface CommentModerationPage {
     comments: ModeratedComment[];
+    counts: Record<CommentVisibilityFilter, number>;
+    posts: { id: string; title: string }[];
     total: number;
     page: number;
     pageSize: number;

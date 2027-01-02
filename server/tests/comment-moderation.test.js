@@ -10,6 +10,8 @@ process.env.HAMLOG_DATA_DIR = path.join(root, 'data');
 process.env.HAMLOG_UPLOAD_DIR = path.join(root, 'uploads');
 process.env.JWT_SECRET ||= 'test-secret';
 process.env.ADMIN_PASSWORD ||= 'test-password';
+// Exercise the site day independently of UTC and of the server's local time.
+process.env.ANALYTICS_TIME_ZONE = 'America/New_York';
 const { default: app } = await import('../app.js');
 const { initializeDatabase } = await import('../services/db.js');
 const { writePosts } = await import('../models/postModel.js');
@@ -54,6 +56,7 @@ test('hide and show are version checked and never expose hidden comments or pass
     await patch({ hidden: 'true', expectedVersion: first.moderation.version }).expect(400);
     const hidden = (await patch({ hidden: true, expectedVersion: first.moderation.version }).expect(200)).body.comment;
     assert.equal(hidden.moderation.hidden, true);
+    assert.equal(hidden.post.slug, 'moderation-post');
     assert.notEqual(hidden.moderation.version, first.moderation.version);
     assert.deepEqual((await request(app).get('/api/comments?postId=post').expect(200)).body.comments, []);
     assert.deepEqual((await request(app).get('/api/comments?postId=post').set('Cookie', cookies).expect(200)).body.comments, []);
@@ -92,4 +95,113 @@ test('admin list paginates and filters while retaining comments on private, tras
     await request(app).get('/api/comments?postId=post').expect(404);
     await writePosts([]);
     assert.equal((await list(cookies)).body.comments[0].post.status, 'missing');
+});
+
+const getPage = async (cookies, query) => (
+    await request(app).get('/api/comments/moderation').set('Cookie', cookies).query(query).expect(200)
+).body;
+const ids = page => page.comments.map(comment => comment.id);
+const makeComment = (id, postId, extra = {}) => ({
+    id, postId, author: '독자', content: '좋은 글', createdAt: '2026-01-03T12:00:00Z', password: 'private-field', ...extra
+});
+
+test('moderation counts distinguish actual visibility from manual hiding and retain all post choices', async () => {
+    const cookies = await login();
+    const post = (id, extra = {}) => ({
+        id, slug: id + '-slug', title: '글 ' + id, status: 'published', publishedAt: '2026-01-01', sections: [], ...extra
+    });
+    await writePosts([
+        post('published'), post('draft', { status: 'draft' }), post('trash', { deletedAt: '2026-01-02T00:00:00Z' }),
+        post('later', { status: 'scheduled', scheduledAt: '2099-01-02T00:00:00Z' }),
+        post('past', { status: 'scheduled', scheduledAt: '2000-01-02T00:00:00Z' }), post('empty')
+    ]);
+    await writeComments([
+        makeComment('a', 'published'), makeComment('b', 'draft'), makeComment('c', 'trash'),
+        makeComment('d', 'missing'), makeComment('e', 'later'), makeComment('f', 'past'),
+        makeComment('g', 'published', { hiddenAt: '' }), makeComment('h', 'draft', { hiddenAt: '2026-01-04T00:00:00Z' }),
+        makeComment('i', 'trash', { hiddenAt: '2026-01-04T00:00:00Z' })
+    ]);
+    const all = await getPage(cookies, {});
+    assert.deepEqual(all.counts, { all: 9, public: 2, hidden: 3, private: 3, trashed: 1 });
+    assert.deepEqual(all.posts.map(item => item.id).sort(), ['draft', 'later', 'missing', 'past', 'published', 'trash']);
+    assert.ok(all.posts.every(item => Object.keys(item).sort().join(',') === 'id,title'));
+    assert.equal(all.comments.find(item => item.id === 'a').post.slug, 'published-slug');
+    assert.equal(all.comments.find(item => item.id === 'd').post.slug, undefined);
+    assert.equal(all.comments.find(item => item.id === 'd').post.status, 'missing');
+    assert.equal(all.comments.find(item => item.id === 'g').post.publicVisible, true);
+    for (const [visibility, expected] of Object.entries({
+        public: ['a', 'f'], hidden: ['g', 'h', 'i'], private: ['b', 'd', 'e'], trashed: ['c'],
+        visible: ['a', 'b', 'c', 'd', 'e', 'f']
+    })) {
+        const page = await getPage(cookies, { visibility });
+        assert.deepEqual(ids(page), expected);
+        assert.equal(page.total, expected.length);
+        assert.deepEqual(page.counts, all.counts);
+        assert.deepEqual(page.posts, all.posts);
+    }
+    const selected = await getPage(cookies, { postId: 'draft', visibility: 'private' });
+    assert.deepEqual(selected.counts, { all: 2, public: 0, hidden: 1, private: 1, trashed: 0 });
+    assert.deepEqual(ids(selected), ['b']);
+    assert.deepEqual((await getPage(cookies, { postId: 'missing' })).posts, all.posts);
+});
+
+test('moderation searches title, author and content before paging and counting', async () => {
+    const cookies = await login();
+    await writeComments([
+        makeComment('a', 'post', { author: 'Hello Code' }),
+        makeComment('b', 'post', { content: 'Hello\nCode', hiddenAt: '' }),
+        makeComment('c', 'post', { content: '상관없는 댓글' }),
+        makeComment('d', 'missing', { content: 'hello code' })
+    ]);
+    const page = await getPage(cookies, { q: ' HELLO    code ', postId: 'post', visibility: 'hidden', pageSize: 1 });
+    assert.deepEqual(ids(page), ['b']);
+    assert.deepEqual(page.counts, { all: 2, public: 1, hidden: 1, private: 0, trashed: 0 });
+    assert.equal(page.posts.length, 2);
+    assert.deepEqual(ids(await getPage(cookies, { q: '대상 글'.normalize('NFD') })), ['a', 'b', 'c']);
+    assert.equal((await getPage(cookies, { q: 'private-field' })).total, 0);
+});
+
+test('moderation dates include both ends of a site day across daylight saving and validate filters', async () => {
+    const cookies = await login();
+    // 8 March 2026 in New York runs from 05:00 UTC to 04:00 UTC the following day.
+    await writeComments([
+        makeComment('a', 'post', { createdAt: '2026-03-08T04:59:59.999Z' }),
+        makeComment('b', 'post', { createdAt: '2026-03-08T05:00:00Z' }),
+        makeComment('c', 'post', { createdAt: '2026-03-09T03:59:59.999Z' }),
+        makeComment('d', 'post', { createdAt: '2026-03-09T04:00:00Z' })
+    ]);
+    const day = '2026-03-08';
+    const page = await getPage(cookies, { from: day, to: day });
+    assert.deepEqual(ids(page), ['c', 'b']);
+    assert.equal(page.counts.public, 2);
+    assert.deepEqual(ids(await getPage(cookies, { from: day })), ['d', 'c', 'b']);
+    assert.deepEqual(ids(await getPage(cookies, { to: day })), ['c', 'b', 'a']);
+    for (const query of [
+        'sort=other', 'q=a&q=b', 'postId=a&postId=b', 'focusId=a&focusId=b', 'from=2026-02-29',
+        'to=2026-05-32', 'from=2026-03-09&to=2026-03-08', 'from=2026-3-01', 'to=',
+        'to=2026-01-02T00:00:00Z', 'q=' + 'x'.repeat(121)
+    ]) {
+        await request(app).get('/api/comments/moderation?' + query).set('Cookie', cookies).expect(400);
+    }
+});
+
+test('focusId follows the filtered sort order, with stable ties and a requested-page fallback', async () => {
+    const cookies = await login();
+    await writeComments([
+        makeComment('c', 'post', { createdAt: '2026-01-03T21:00:00+09:00' }),
+        makeComment('b', 'post'), makeComment('a', 'post', { createdAt: '2026-01-03T18:00:00+09:00' }),
+        makeComment('d', 'post', { createdAt: '2026-01-04T00:00:00Z', hiddenAt: '' })
+    ]);
+    const options = { visibility: 'public', pageSize: 2, sort: 'oldest' };
+    const focused = await getPage(cookies, { ...options, focusId: 'c' });
+    assert.equal(focused.page, 2);
+    assert.equal(focused.hasMore, false);
+    assert.deepEqual(ids(focused), ['c']);
+    assert.deepEqual(ids(await getPage(cookies, { ...options, focusId: 'b', page: 2 })), ['a', 'b']);
+    assert.deepEqual(ids(await getPage(cookies, { ...options, sort: 'newest', focusId: 'c' })), ['b', 'c']);
+    for (const focusId of ['missing', 'd']) {
+        assert.deepEqual(ids(await getPage(cookies, { ...options, page: 2, focusId })), ['c']);
+    }
+    assert.equal((await getPage(cookies, {})).pageSize, 20);
+    assert.equal((await getPage(cookies, { pageSize: 100 })).pageSize, 50);
 });

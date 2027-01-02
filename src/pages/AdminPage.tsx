@@ -168,10 +168,10 @@ const AdminPage: React.FC = () => {
     setPostListOpen(open);
   };
 
-  const handleSectionChange = (section: AdminSection) => {
+  const handleSectionChange = (section: AdminSection, commentId?: string) => {
     if (section === activeSection && !editing && !ordering) return;
     if (!confirmEditorNavigation()) return;
-    updateAdminLocation({ section });
+    updateAdminLocation({ section, commentId });
   };
 
   const handleSelect = (post: Post) => {
@@ -231,12 +231,15 @@ const AdminPage: React.FC = () => {
 
   const waitingForRequestedPost = Boolean(activeId && !activePost);
   const requestedPostLoading = loading || (!postFetchError && (loadedMode !== 'full' || needsDetail));
+  const workspaceClass = activeSection === 'comments' ? 'comment-workspace'
+    : activeSection === 'categories' ? 'category-workspace'
+      : ordering ? 'order-workspace' : '';
 
   return (
-    <div className={`admin-compact ${activeSection === 'categories' ? 'category-workspace' : ordering ? 'order-workspace' : ''} min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300 ${editing ? 'writing-workspace' : ''}`}>
+    <div className={`admin-compact ${workspaceClass} min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300 ${editing ? 'writing-workspace' : ''}`}>
       <div className={writingFocus && editing ? 'hidden' : 'contents'}>
         <AdminHeader
-          compact={(editing && !postListVisible) || activeSection === 'categories' || ordering}
+          compact={(editing && !postListVisible) || Boolean(workspaceClass)}
           ordering={ordering}
           activeSection={activeSection}
           sections={ADMIN_SECTIONS}
@@ -263,7 +266,7 @@ const AdminPage: React.FC = () => {
               onSelectPost={handleDashboardSelect}
               analytics={visitorAnalytics}
               onNew={handleNew}
-              onComments={() => handleSectionChange('comments')}
+              onComments={commentId => handleSectionChange('comments', commentId)}
               onList={filter => updateAdminLocation({ list: {
                 status: filter.status, category: filter.category, sort: filter.sort, review: filter.review
               } })}
