@@ -25,7 +25,7 @@ interface DashboardSectionProps {
   onSelectPost: (post: Post) => void;
   onList: (filter: DashboardFilter) => void;
   onNew: () => void;
-  onComments: () => void;
+  onComments: (commentId?: string) => void;
   analytics: ReturnType<typeof useAnalyticsSummary>;
 }
 
@@ -34,19 +34,19 @@ const heading = 'mb-2 flex min-h-9 flex-wrap items-center justify-between gap-2 
 const more = 'min-h-9 text-xs font-semibold text-[var(--accent-strong)] hover:underline';
 const grid = 'grid gap-x-12 gap-y-7 md:grid-cols-2';
 
-function LatestComments({ open }: { open: () => void }) {
+function LatestComments({ open }: { open: DashboardSectionProps['onComments'] }) {
   const [comments, setComments] = useState<ModeratedComment[]>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    fetchModerationComments({ page: 1, visibility: 'all' }, controller.signal)
-      .then(result => setComments(result.comments.slice(0, 3)))
+    fetchModerationComments({ page: 1, pageSize: 3, visibility: 'all' }, controller.signal)
+      .then(result => setComments(result.comments))
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, []);
   return <section className="min-w-0">
-    <div className={heading}><h2>최근 댓글</h2><button className={more} onClick={open}>댓글 전체</button></div>
-    {comments?.map(comment => <button key={comment.id} className={row} onClick={open}>
+    <div className={heading}><h2>최근 댓글</h2><button className={more} onClick={() => open()}>댓글 전체</button></div>
+    {comments?.map(comment => <button key={comment.id} className={row} onClick={() => open(comment.id)}>
       <span className="shrink-0 truncate max-w-[30%] font-semibold">{comment.author}</span>
       <span className="min-w-0 flex-1 truncate">{comment.content}</span>
       {comment.moderation.hidden && <span className="text-xs">숨김</span>}

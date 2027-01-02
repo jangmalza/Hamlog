@@ -13,9 +13,63 @@ interface CommentsProps {
     postId: string;
 }
 
+function readCommentAnchor() {
+    const prefix = '#comment-';
+    if (!window.location.hash.startsWith(prefix)) return '';
+    try {
+        return decodeURIComponent(window.location.hash.slice(prefix.length));
+    } catch {
+        return '';
+    }
+}
+
+function useCommentAnchor(postId: string, comments: Comment[], loading: boolean) {
+    const [pending, setPending] = useState('');
+    const [highlight, setHighlight] = useState('');
+
+    useEffect(() => {
+        const follow = () => {
+            setPending(readCommentAnchor());
+            setHighlight('');
+        };
+        follow();
+        window.addEventListener('hashchange', follow);
+        window.addEventListener('popstate', follow);
+        return () => {
+            window.removeEventListener('hashchange', follow);
+            window.removeEventListener('popstate', follow);
+        };
+    }, [postId]);
+
+    // Wait for the asynchronous list, then consume this navigation once. A
+    // later comment submission or deletion must not scroll back to the anchor.
+    useEffect(() => {
+        if (loading || !pending || !comments.some(comment => comment.id === pending)) return;
+        const frame = window.requestAnimationFrame(() => {
+            if (readCommentAnchor() !== pending) return;
+            const row = document.getElementById(`comment-${pending}`);
+            if (!row) return;
+            row.focus({ preventScroll: true });
+            row.scrollIntoView({ block: 'center', behavior: 'instant' });
+            setPending('');
+            setHighlight(pending);
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [comments, loading, pending]);
+
+    useEffect(() => {
+        if (!highlight) return;
+        const timer = window.setTimeout(() => setHighlight(''), 3000);
+        return () => window.clearTimeout(timer);
+    }, [highlight]);
+
+    return highlight;
+}
+
 export const Comments: React.FC<CommentsProps> = ({ postId }) => {
     const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(false);
+    const highlighted = useCommentAnchor(postId, comments, loading);
     const [listError, setListError] = useState('');
     const requestRef = useRef<AbortController | null>(null);
     const mountedRef = useRef(false);
@@ -200,7 +254,9 @@ export const Comments: React.FC<CommentsProps> = ({ postId }) => {
                     <p className="text-sm text-[var(--text-muted)]">불러오는 중...</p>
                 ) : comments.length > 0 ? (
                     comments.map(comment => (
-                        <div key={comment.id} className="group">
+                        <div key={comment.id} id={`comment-${comment.id}`} tabIndex={-1}
+                            className={`group scroll-mt-24 rounded-md motion-safe:transition-colors ${highlighted === comment.id
+                                ? 'bg-[var(--accent-soft)] ring-4 ring-[var(--accent-soft)]' : ''}`}>
                             <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
                                 <span className="font-semibold text-[var(--text)]">{comment.author}</span>
                                 <div className="flex items-center gap-2">

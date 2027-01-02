@@ -5,6 +5,7 @@ import { parseAdminSection } from '../utils/adminSections';
 
 interface AdminLocationUpdates {
   section?: AdminSection;
+  commentId?: string;
   post?: string | null;
   list?: Record<string, string | undefined>;
   history?: boolean;
@@ -29,10 +30,14 @@ export const useAdminRouteState = () => {
     options?: AdminLocationOptions
   ) => {
     setSearchParams(current => {
-      const next = new URLSearchParams(current);
+      // Post-list filters and comment searches belong to separate workspaces.
+      const switchingComments = updates.section !== undefined &&
+        (current.get('section') === 'comments' || updates.section === 'comments');
+      const next = new URLSearchParams(switchingComments ? undefined : current);
 
       if (updates.section !== undefined) {
         next.set('section', updates.section);
+        if (updates.section === 'comments' && updates.commentId) next.set('commentId', updates.commentId);
       }
 
       if (updates.list) {

@@ -56,7 +56,9 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
         <button type="button" aria-expanded={expanded} aria-controls="admin-header-menu"
           onClick={() => setExpanded(value => !value)}
           className="flex min-h-9 w-full items-center justify-between px-4 text-xs sm:hidden">
-          <span className="font-bold">{activeSection === 'categories' ? '카테고리' : ordering ? '글 관리' : '글 편집'}</span>
+          <span className="font-bold">
+            {activeSection === 'posts' && !ordering ? '글 편집' : sections.find(section => section.key === activeSection)?.label}
+          </span>
           <span>{expanded ? '관리 메뉴 접기' : '관리 메뉴 열기'}</span>
         </button>
       )}
